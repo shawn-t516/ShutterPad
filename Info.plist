@@ -5,15 +5,17 @@
 	<key>CFBundleExecutable</key>
 	<string>ShutterPad</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.shutterpad.prototype</string>
+	<string>io.github.shawn-t516.ShutterPad</string>
 	<key>CFBundleName</key>
 	<string>ShutterPad</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1</string>
+	<string>0.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
+	<key>LSUIElement</key>
+	<true/>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
