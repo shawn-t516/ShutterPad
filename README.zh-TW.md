@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/shutterpad.svg" width="96" alt="ShutterPad 對焦環"></p>
 <h1 align="center">ShutterPad</h1>
 <p align="center"><strong>讓 MacBook 觸控板變成兩段式相機快門。</strong></p>
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip">下載 0.2.1 測試版</a> · <a href="#安裝測試版">Homebrew</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip">下載 0.2.2 測試版</a> · <a href="#安裝測試版">Homebrew</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/images/viewfinder.png" width="480" alt="模擬第一段按壓，取景框已變綠，快門計數仍為零"></p>
 
@@ -29,7 +29,7 @@
 
 需要 macOS 13 或更新版本、Apple Silicon 或 Intel Mac，以及支援 Force Touch 的內建觸控板或 Magic Trackpad。請在系統設定的「觸控式軌跡板」開啟「用力長按和觸覺回饋」。
 
-[下載 ShutterPad 0.2.1](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
+[下載 ShutterPad 0.2.2](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
 
 ```sh
 brew tap shawn-t516/shutterpad https://github.com/shawn-t516/ShutterPad.git
@@ -39,7 +39,9 @@ open -a ShutterPad
 
 首次安裝才需要執行 `brew tap`。Cask 與原始碼在同一個 repo。若已安裝舊版獨立 tap，先結束舊版，執行 `brew uninstall --cask shutterpad` 和 `brew untap shawn-t516/shutterpad`，再照上方指令重新安裝。
 
-此測試版使用 ad-hoc 簽署，未經 Apple 公證。macOS 可能阻擋下載版或 Homebrew 安裝版啟動。可在本機從原始碼建置。
+直接下載與 Homebrew 安裝的是同一份 App，已用 Developer ID 簽署、通過 Apple 公證，並隨附公證票證。
+
+## 從原始碼建置
 
 ```sh
 git clone https://github.com/shawn-t516/ShutterPad.git

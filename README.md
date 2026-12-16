@@ -2,7 +2,7 @@
 <h1 align="center">ShutterPad</h1>
 <p align="center"><strong>Turn your MacBook trackpad into a two-stage camera shutter.</strong></p>
 <p align="center">
-  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip">Download 0.2.1 beta</a> ·
+  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip">Download 0.2.2 beta</a> ·
   <a href="#install">Homebrew</a> ·
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
@@ -31,7 +31,7 @@ Place the pointer inside the viewfinder before pressing. Release fully to start 
 
 Requires **macOS 13 or later** on Apple silicon or Intel and a Force Touch trackpad. A compatible Magic Trackpad works too. Enable **Force Click and haptic feedback** in System Settings → Trackpad.
 
-> **Beta signing status** — This build is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block both the ZIP and Homebrew versions. You can [build locally](#build-locally) with Xcode Command Line Tools.
+The direct download and Homebrew cask use the same Developer ID–signed app. Apple has notarized it, and the app includes the notarization ticket.
 
 ### Homebrew
 
@@ -45,7 +45,7 @@ Run the tap command once. The cask lives in this repository. If you installed fr
 
 ### Direct download
 
-[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.1) for the SHA-256 checksum.
+[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.2) for the SHA-256 checksum.
 
 ### Build locally
 
