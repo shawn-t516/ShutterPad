@@ -462,7 +462,7 @@ final class BackgroundHarness {
     let scheduler = FakeScheduler()
     let engine: ShutterEngine
     let monitor = FakeBackgroundMonitor()
-    var foregroundActive: Bool
+    var viewfinderVisible: Bool
     var primaryButtonPressed: Bool
     var events: [FeedbackEvent] = []
     var router: BackgroundShutterRouter!
@@ -470,17 +470,17 @@ final class BackgroundHarness {
     init(
         mode: DriveMode = .single,
         hapticsEnabled: Bool = true,
-        foregroundActive: Bool = false,
+        viewfinderVisible: Bool = false,
         primaryButtonPressed: Bool = true,
         enabled: Bool = true
     ) {
         self.engine = ShutterEngine(mode: mode, hapticsEnabled: hapticsEnabled, scheduler: scheduler)
-        self.foregroundActive = foregroundActive
+        self.viewfinderVisible = viewfinderVisible
         self.primaryButtonPressed = primaryButtonPressed
         self.engine.onFeedback = { [weak self] in self?.events.append($0) }
         self.router = BackgroundShutterRouter(
             engine: engine,
-            isForegroundActive: { [weak self] in self?.foregroundActive ?? false },
+            isViewfinderVisible: { [weak self] in self?.viewfinderVisible ?? false },
             isPrimaryButtonPressed: { [weak self] in self?.primaryButtonPressed ?? false },
             installMonitor: monitor.install
         )
@@ -593,38 +593,69 @@ test("Background routing reuses shared mode and haptics and resets on leftMouseU
     expect(!h.engine.isRepeating && !h.router.isPressActive, "Ended pressure phase cancels burst")
 }
 
-test("Foreground guard blocks background events and foreground return cancels active background burst") {
-    let h = BackgroundHarness(mode: .continuous, foregroundActive: true)
+test("Viewfinder visibility blocks background events, hidden allows single shot and burst, and re-show cancels burst") {
+    expect(
+        BackgroundShutterRouter.scopeStatusTitle(viewfinderVisible: true, backgroundEnabled: false) == "快門範圍　僅取景框" &&
+        BackgroundShutterRouter.scopeStatusTitle(viewfinderVisible: true, backgroundEnabled: true) == "快門範圍　僅取景框" &&
+        BackgroundShutterRouter.scopeStatusTitle(viewfinderVisible: false, backgroundEnabled: true) == "快門範圍　整個螢幕" &&
+        BackgroundShutterRouter.scopeStatusTitle(viewfinderVisible: false, backgroundEnabled: false) == "快門範圍　已暫停",
+        "Scope status title reflects visibility and background toggle"
+    )
 
-    // Foreground active: foreground press runs undisturbed while background monitor events are ignored.
+    // Single-shot mode: visible blocks even when idle, hidden allows single shot.
+    let single = BackgroundHarness(mode: .single, viewfinderVisible: true)
+    single.emit(.leftMouseDown(supportsPressure: true))
+    single.emit(.pressure(stage: 1, endedOrCancelled: false))
+    single.emit(.pressure(stage: 2, endedOrCancelled: false))
+    single.emit(.leftMouseUp)
+    expect(single.events.isEmpty && !single.router.isPressActive && single.router.lastPress == nil,
+           "Visible viewfinder blocks background single-shot events")
+
+    single.viewfinderVisible = false
+    single.emit(.leftMouseDown(supportsPressure: true))
+    single.emit(.pressure(stage: 2, endedOrCancelled: false, behavior: .twoStage))
+    single.emit(.leftMouseUp)
+    expect(single.events.map(\.cue) == [.focus, .shutter] && single.engine.totalShotCount == 1,
+           "Hidden viewfinder allows background single shot")
+    single.viewfinderVisible = true
+    expect(single.router.lastPress == BackgroundPressDiagnostic(peakStage: 2, pressureBehavior: .twoStage, focused: true, shutterCount: 1),
+           "Original diagnostic remains accessible after showing viewfinder")
+
+    let h = BackgroundHarness(mode: .continuous, viewfinderVisible: true)
+
+    // Viewfinder visible: foreground press runs undisturbed while background monitor events are ignored.
     h.engine.receive(stage: 1)
     h.engine.receive(stage: 2)
     h.emit(.leftMouseUp)
     h.emit(.pressure(stage: 0, endedOrCancelled: true))
-    expect(h.engine.isRepeating && h.engine.totalShotCount == 1, "Background events while foreground active do not clobber foreground press")
+    expect(h.engine.isRepeating && h.engine.totalShotCount == 1, "Background events while viewfinder visible do not clobber foreground press")
     h.scheduler.fireActive()
     expect(h.engine.totalShotCount == 2, "Foreground burst continues normally")
     h.engine.stop(reason: .release)
 
-    // Background burst starts once foreground inactive, then foreground return cancels it.
-    h.foregroundActive = false
+    // Background burst starts once viewfinder hidden, then re-show cancels it immediately.
+    h.viewfinderVisible = false
     h.emit(.pressure(stage: 2, endedOrCancelled: false))
     let bgHandle = h.scheduler.handles.last!
-    expect(h.engine.isRepeating && h.router.isPressActive && h.engine.totalShotCount == 3, "Background burst active")
+    expect(h.engine.isRepeating && h.router.isPressActive && h.engine.totalShotCount == 3, "Background burst active while hidden")
 
-    h.foregroundActive = true
+    h.viewfinderVisible = true
     h.router.stopActivePress(reason: .deactivation)
-    expect(bgHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Foreground return cancels background burst")
+    expect(bgHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Re-showing viewfinder cancels background burst")
     bgHandle.fireEvenIfCancelled()
-    expect(h.engine.totalShotCount == 3, "Stale tick after foreground return is dropped")
+    expect(h.engine.totalShotCount == 3, "Stale tick after re-show is dropped")
 
-    // Pre-tick foreground check stops background burst even before explicit stopActivePress.
-    h.foregroundActive = false
+    // Pre-tick visibility check stops background burst even before explicit stopActivePress.
+    h.viewfinderVisible = false
     h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    let preTickHandle = h.scheduler.handles.last!
     expect(h.engine.totalShotCount == 4, "New background burst shot #1")
-    h.foregroundActive = true
+    h.viewfinderVisible = true
     h.scheduler.fireActive()
-    expect(!h.engine.isRepeating && !h.router.isPressActive && h.engine.totalShotCount == 4, "Pre-tick foreground check stops background burst")
+    expect(preTickHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive && h.engine.totalShotCount == 4,
+           "Pre-tick visibility check stops background burst")
+    preTickHandle.fireEvenIfCancelled()
+    expect(h.engine.totalShotCount == 4, "Stale tick after pre-tick visibility stop is dropped")
 }
 
 test("Lost release halts background burst via primary-button check and recovers on next press; foreground remains uncapped") {
@@ -658,7 +689,7 @@ test("Lost release halts background burst via primary-button check and recovers 
     expect(h.engine.totalShotCount == 13, "Fresh Force Touch press works after lost release")
 
     // Foreground continuous burst is unaffected by background primary-button check.
-    let fg = BackgroundHarness(mode: .continuous, foregroundActive: true, primaryButtonPressed: false)
+    let fg = BackgroundHarness(mode: .continuous, viewfinderVisible: true, primaryButtonPressed: false)
     fg.engine.receive(stage: 1)
     fg.engine.receive(stage: 2)
     for _ in 0..<10 {
@@ -840,23 +871,23 @@ test("Terminal pressure events retain real peak without fabricating shots and ne
 }
 
 test("Foreground shots stay isolated from background diagnostics and shutdown detaches hooks") {
-    let h = BackgroundHarness(mode: .single, foregroundActive: false)
+    let h = BackgroundHarness(mode: .single, viewfinderVisible: false)
     h.emit(.leftMouseDown(supportsPressure: true))
     h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
     h.emit(.leftMouseUp)
     let saved = h.router.lastPress
 
     // Foreground press increments engine.totalShotCount without mutating background lastPress.
-    h.foregroundActive = true
+    h.viewfinderVisible = true
     h.engine.receive(stage: 1)
     h.engine.receive(stage: 2)
     h.engine.receive(stage: 0)
     expect(h.engine.totalShotCount == 1, "Foreground shot increments shared foreground count")
     expect(h.router.lastPress == saved, "Foreground press must not overwrite background last-press diagnostic")
 
-    // Blocked background event while foreground active does not overwrite lastPress.
+    // Blocked background event while viewfinder visible does not overwrite lastPress.
     h.emit(.leftMouseDown(supportsPressure: false))
-    expect(h.router.lastPress == saved, "Blocked event while foreground active leaves lastPress intact")
+    expect(h.router.lastPress == saved, "Blocked event while viewfinder visible leaves lastPress intact")
 
     h.router.shutdown()
     expect(h.router.lastPress == nil && h.engine.repeatStopReason == nil && h.engine.onCueForwarded == nil,

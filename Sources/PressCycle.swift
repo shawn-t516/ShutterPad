@@ -388,7 +388,7 @@ final class BackgroundShutterRouter {
     }
 
     private let engine: ShutterEngine
-    private let isForegroundActive: () -> Bool
+    private let isViewfinderVisible: () -> Bool
     private let isPrimaryButtonPressed: () -> Bool
     private let installMonitor: MonitorInstaller
 
@@ -405,14 +405,21 @@ final class BackgroundShutterRouter {
         return true
     }
 
+    static func scopeStatusTitle(viewfinderVisible: Bool, backgroundEnabled: Bool) -> String {
+        if viewfinderVisible {
+            return "快門範圍　僅取景框"
+        }
+        return backgroundEnabled ? "快門範圍　整個螢幕" : "快門範圍　已暫停"
+    }
+
     init(
         engine: ShutterEngine,
-        isForegroundActive: @escaping () -> Bool,
+        isViewfinderVisible: @escaping () -> Bool,
         isPrimaryButtonPressed: @escaping () -> Bool,
         installMonitor: @escaping MonitorInstaller
     ) {
         self.engine = engine
-        self.isForegroundActive = isForegroundActive
+        self.isViewfinderVisible = isViewfinderVisible
         self.isPrimaryButtonPressed = isPrimaryButtonPressed
         self.installMonitor = installMonitor
 
@@ -469,7 +476,7 @@ final class BackgroundShutterRouter {
 
     private func handle(_ event: BackgroundEvent) {
         guard isEnabled else { return }
-        guard !isForegroundActive() else {
+        guard !isViewfinderVisible() else {
             stopActivePress(reason: .deactivation)
             return
         }
@@ -537,7 +544,7 @@ final class BackgroundShutterRouter {
             pressState = .idle
             return .disabled
         }
-        if isForegroundActive() {
+        if isViewfinderVisible() {
             allowTrailingPressureEnd = false
             pressState = .idle
             return .deactivation

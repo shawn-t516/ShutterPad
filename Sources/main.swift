@@ -138,6 +138,7 @@ final class ShutterView: NSView {
 
     private let engine: ShutterEngine
     private var isForegroundPressActive = false
+    private var leftViewfinder = false
     private var flashActive = false
     private var flashResetWorkItem: DispatchWorkItem?
 
@@ -190,9 +191,22 @@ final class ShutterView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     // Only pressure events trigger cues. A mouse-down alone is not a force click.
-    override func mouseDown(with event: NSEvent) {}
-    override func mouseDragged(with event: NSEvent) {}
-    override func mouseUp(with event: NSEvent) { stopPress(reason: .release) }
+    override func mouseDown(with event: NSEvent) { leftViewfinder = false }
+
+    private func staysInside(_ location: NSPoint) -> Bool {
+        guard !leftViewfinder, bounds.contains(convert(location, from: nil)) else {
+            leftViewfinder = true
+            stopPress(reason: .release)
+            return false
+        }
+        return true
+    }
+
+    override func mouseDragged(with event: NSEvent) { _ = staysInside(event.locationInWindow) }
+    override func mouseUp(with event: NSEvent) {
+        leftViewfinder = false
+        stopPress(reason: .release)
+    }
 
     override func viewDidHide() {
         super.viewDidHide()
@@ -216,15 +230,18 @@ final class ShutterView: NSView {
             return
         }
         guard event.phase.intersection([.ended, .cancelled]).isEmpty else {
+            leftViewfinder = false
             stopPress(reason: .release)
             return
         }
         let stage = event.stage
         guard stage <= 2 else { return }
         guard stage > 0 else {
+            leftViewfinder = false
             stopPress(reason: .release)
             return
         }
+        guard staysInside(window.mouseLocationOutsideOfEventStream) else { return }
         onBeforeForegroundPress?()
         isForegroundPressActive = true
         engine.receive(stage: stage)
@@ -401,6 +418,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private var hideMenuItem: NSMenuItem!
     private var backgroundMenuItem: NSMenuItem!
     private let focusBoxItem = NSMenuItem(title: "顯示對焦綠框", action: #selector(toggleFocusBox(_:)), keyEquivalent: "")
+    private let scopeStatus = NSMenuItem()
     private let pressureStatus = NSMenuItem()
     private let pixelItem = NSMenuItem(title: "跨 App 像素對焦", action: #selector(togglePixels(_:)), keyEquivalent: "")
 
@@ -438,11 +456,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
     }
 
-    private var isForegroundViewfinderActive: Bool {
-        guard let window = window else { return false }
-        return NSApp.isActive && !NSApp.isHidden && window.isVisible && !window.isMiniaturized && window.isKeyWindow
-    }
-
     private static func pressureBehaviorSupport(_ behavior: NSEvent.PressureBehavior) -> BackgroundPressureBehavior {
         switch behavior {
         case .primaryClick, .primaryGeneric, .primaryAccelerator:
@@ -459,8 +472,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private func setupBackgroundShutter() {
         background = BackgroundShutterRouter(
             engine: engine,
-            isForegroundActive: { [weak self] in
-                self?.isForegroundViewfinderActive ?? false
+            isViewfinderVisible: { [weak self] in
+                self?.isViewfinderVisible ?? false
             },
             isPrimaryButtonPressed: {
                 (NSEvent.pressedMouseButtons & 1) != 0
@@ -598,6 +611,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         bgItem.isEnabled = true
         menu.addItem(bgItem)
         backgroundMenuItem = bgItem
+        scopeStatus.isEnabled = false
+        menu.addItem(scopeStatus)
         pressureStatus.isEnabled = false
         menu.addItem(pressureStatus)
         pixelItem.target = self
@@ -767,6 +782,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         backgroundMenuItem.state = (background?.isEnabled ?? false) ? .on : .off
         focusBoxItem.state = pad.focusOverlay.isEnabled ? .on : .off
         let enabled = backgroundMenuItem.state == .on
+        scopeStatus.title = BackgroundShutterRouter.scopeStatusTitle(
+            viewfinderVisible: isViewfinderVisible,
+            backgroundEnabled: enabled
+        )
         pressureStatus.isHidden = !enabled
         pressureStatus.title = BackgroundPressDiagnostic.statusTitle(for: background?.lastPress)
         if #available(macOS 14, *) {
@@ -789,7 +808,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        syncAudioState(viewfinderVisible: window.isVisible && !NSApp.isHidden)
+        let visible = window.isVisible && !NSApp.isHidden
+        if visible {
+            background?.stopActivePress(reason: .deactivation)
+        }
+        syncAudioState(viewfinderVisible: visible)
         pad.needsDisplay = true
     }
 
@@ -820,7 +843,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     func applicationDidUnhide(_ notification: Notification) {
-        syncAudioState(viewfinderVisible: window.isVisible && !window.isMiniaturized)
+        let visible = window.isVisible && !window.isMiniaturized
+        if visible {
+            background?.stopActivePress(reason: .deactivation)
+        }
+        syncAudioState(viewfinderVisible: visible)
         pad.needsDisplay = true
     }
 
