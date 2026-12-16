@@ -1,17 +1,114 @@
 {
- "schema_version":1,"diagram_type":"architecture",
- "meta":{"title":"ShutterPad · Force Touch input","output":"docs/architecture/shutterpad.html","quality_profile":"showcase"},
- "layout":{"mode":"auto"},
- "components":[
- {"id":"trackpad","type":"external","label":"Force Touch","sublabel":"MacBook trackpad"},
- {"id":"view","type":"frontend","label":"ShutterView","sublabel":"AppKit viewfinder"},
- {"id":"cycle","type":"backend","label":"PressCycle","sublabel":"Focus and shutter"},
- {"id":"audio","type":"backend","label":"SoundBank","sublabel":"AVAudioPlayer"},
- {"id":"wav","type":"database","label":"Bundled audio","sublabel":"Two synthetic WAV files"}],
- "connections":[
- {"id":"input","from":"trackpad","to":"view","label":"pressure","variant":"emphasis"},
- {"id":"stage","from":"view","to":"cycle","label":"stage"},
- {"id":"play","from":"view","to":"audio","label":"play cue"},
- {"id":"load","from":"audio","to":"wav","label":"load"}],
- "cards":[{"dot":"cyan","title":"Local interaction","items":["Stage one focuses. Stage two fires.","Releasing the trackpad resets the press."]},{"dot":"emerald","title":"Playback","items":["Focus and shutter cues use bundled samples.","The viewfinder simulates a camera without capturing images."]}]
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ShutterPad \u00b7 Force Touch input",
+    "output": "docs/architecture/shutterpad.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "trackpad",
+      "type": "external",
+      "label": "Force Touch",
+      "sublabel": "MacBook trackpad"
+    },
+    {
+      "id": "view",
+      "type": "frontend",
+      "label": "ShutterView",
+      "sublabel": "AppKit viewfinder"
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "ShutterEngine",
+      "sublabel": "6 fps scheduler"
+    },
+    {
+      "id": "cycle",
+      "type": "backend",
+      "label": "PressCycle",
+      "sublabel": "Focus and shutter"
+    },
+    {
+      "id": "audio",
+      "type": "backend",
+      "label": "SoundBank",
+      "sublabel": "AVAudioEngine"
+    },
+    {
+      "id": "wav",
+      "type": "database",
+      "label": "Bundled audio",
+      "sublabel": "Two synthetic WAV files"
+    },
+    {
+      "id": "haptic",
+      "type": "frontend",
+      "label": "HapticPerformer",
+      "sublabel": "AppKit feedback"
+    }
+  ],
+  "connections": [
+    {
+      "id": "input",
+      "from": "trackpad",
+      "to": "view",
+      "label": "pressure",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stage",
+      "from": "view",
+      "to": "engine",
+      "label": "stage"
+    },
+    {
+      "id": "play",
+      "from": "engine",
+      "to": "audio",
+      "label": "play cue"
+    },
+    {
+      "id": "load",
+      "from": "audio",
+      "to": "wav",
+      "label": "load"
+    },
+    {
+      "id": "check",
+      "from": "engine",
+      "to": "cycle",
+      "label": "shot limit"
+    },
+    {
+      "id": "touch",
+      "from": "engine",
+      "to": "haptic",
+      "label": "if enabled"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Local interaction",
+      "items": [
+        "Stage one focuses. Stage two fires.",
+        "Releasing the trackpad resets the press.",
+        "Easing pressure stops the burst. Three-shot mode caps each press at three frames."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Playback",
+      "items": [
+        "Focus and shutter cues use bundled samples.",
+        "Focus requests alignment feedback. Each shot requests level change feedback."
+      ]
+    }
+  ]
 }
