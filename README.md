@@ -1,14 +1,39 @@
-# ShutterPad
+<p align="center"><img src="docs/images/shutterpad.svg" width="96" alt="ShutterPad focus ring"></p>
+<h1 align="center">ShutterPad</h1>
+<p align="center"><strong>Turn your MacBook trackpad into a two-stage camera shutter.</strong></p>
+<p align="center">
+  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip">Download 0.2.1 beta</a> ·
+  <a href="#install">Homebrew</a> ·
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
-把 MacBook 的 Force Touch 觸控板當作兩段式快門。從選單列打開深色取景框，第一段合焦，第二段釋放快門。靈感來自 Sony α7 IV，使用原型附帶的合成音效，無 Sony 原廠錄音或官方關聯。
+<p align="center"><img src="docs/images/viewfinder.png" width="480" alt="The ShutterPad viewfinder at stage one, with a green focus frame and the shot counter still at zero"></p>
 
-只在取景區處理按壓。沒有相機存取、拍照、存圖或全域輸入監聽。
+Press until the frame turns green and you hear the focus beep. Press a little deeper for the mechanical shutter sound and a tap under your fingertip. Hold there to fire a burst.
 
-## 安裝測試版
+ShutterPad lives in your Mac menu bar. Open the viewfinder from the aperture icon, adjust the volume, and switch haptics on or off. Close the window to tuck it away.
 
-需要 macOS 13 或更新版本、Apple Silicon 或 Intel Mac，以及支援 Force Touch 的內建觸控板或 Magic Trackpad。請在系統設定的「觸控式軌跡板」開啟「用力長按和觸覺回饋」。
+## One press, three ways to shoot
 
-[下載 ShutterPad 0.2.1](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
+| Mode | What happens at the second pressure stage |
+| --- | --- |
+| **Single** · 單張 | One click, even if you keep pressing. |
+| **Three-shot** · 三連拍 | Up to three clicks. Ease off early to stop. |
+| **Continuous** · 持續連拍 | About six clicks per second for as long as you hold. |
+
+![Three-shot example. The first pressure stage locks focus. Holding the second stage triggers three shots. Releasing resets the shutter.](docs/images/pressure.svg)
+
+Place the pointer inside the viewfinder before pressing. Release fully to start a new shot. Switching apps stops a burst. The interface is currently in Traditional Chinese. The preview above shows the app rendered with simulated pressure.
+
+**Private by design.** The counter tracks simulated shots. ShutterPad never accesses your camera, saves photos, or monitors clicks in other apps. The synthesized sounds are inspired by the Sony α7 IV. ShutterPad is independent of Sony.
+
+## Install
+
+Requires **macOS 13 or later** on Apple silicon or Intel and a Force Touch trackpad. A compatible Magic Trackpad works too. Enable **Force Click and haptic feedback** in System Settings → Trackpad.
+
+> **Beta signing status** — This build is ad-hoc signed and has not been notarized by Apple. Gatekeeper may block both the ZIP and Homebrew versions. You can [build locally](#build-locally) with Xcode Command Line Tools.
+
+### Homebrew
 
 ```sh
 brew tap shawn-t516/shutterpad https://github.com/shawn-t516/ShutterPad.git
@@ -16,9 +41,13 @@ brew install --cask shutterpad
 open -a ShutterPad
 ```
 
-首次安裝才需要執行 `brew tap`。Cask 與原始碼在同一個 repo。若已安裝舊版獨立 tap，先結束舊版，執行 `brew uninstall --cask shutterpad` 和 `brew untap shawn-t516/shutterpad`，再照上方指令重新安裝。
+Run the tap command once. The cask lives in this repository. If you installed from the retired tap, quit ShutterPad, run `brew uninstall --cask shutterpad` and `brew untap shawn-t516/shutterpad`, then use the commands above.
 
-此測試版使用 ad-hoc 簽署，未經 Apple 公證。macOS 可能阻擋下載版或 Homebrew 安裝版啟動。可在本機從原始碼建置。
+### Direct download
+
+[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.1) for the SHA-256 checksum.
+
+### Build locally
 
 ```sh
 git clone https://github.com/shawn-t516/ShutterPad.git
@@ -26,16 +55,4 @@ cd ShutterPad
 ./build.command
 ```
 
-需要 Xcode Command Line Tools。腳本先跑測試，再編譯並開啟 Universal App。改用 `./build.command --package` 可產生 `build/ShutterPad.zip`。
-
-## 試按
-
-先調低音量。將游標移到取景區，按下第一段，確認只響一次對焦音。繼續加壓到第二段，依模式檢查計數。
-
-| 模式 | 保持第二段一秒以上 |
-| --- | --- |
-| 單張 | 只拍一張 |
-| 三連拍 | 最多三張，提早減壓就停 |
-| 持續連拍 | 約每秒六張，減壓就停 |
-
-完全放開再開始下一次按壓。試著在連拍時切換到其他 App，應立即停止。觸覺由 macOS 控制，實際強度與節奏取決於硬體及系統設定。
+The script runs the tests, builds a Universal app, and opens it. Use `./build.command --package` to create `build/ShutterPad.zip` instead.

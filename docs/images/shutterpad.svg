@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>ShutterPad</title>
+  <defs>
+    <linearGradient id="body" x2="0" y2="1"><stop stop-color="#424448"/><stop offset="1" stop-color="#101113"/></linearGradient>
+    <radialGradient id="glass"><stop stop-color="#243a35"/><stop offset=".7" stop-color="#101418"/><stop offset="1" stop-color="#050608"/></radialGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#body)" stroke="#56585b" stroke-width="2"/>
+  <circle cx="64" cy="64" r="49" fill="#151618" stroke="#08090b" stroke-width="3"/>
+  <circle cx="64" cy="64" r="43" fill="url(#glass)" stroke="#54575b" stroke-width="1.5"/>
+  <path d="M53 43H43V53 M75 43H85V53 M43 75V85H53 M85 75V85H75" fill="none" stroke="#71f59c" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="5" fill="#71f59c"/>
+  <circle cx="103" cy="24" r="4" fill="#ff873b"/>
+</svg>
