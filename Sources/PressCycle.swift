@@ -199,6 +199,7 @@ final class ShutterEngine {
     var onFeedback: ((FeedbackEvent) -> Void)?
     var onStateChange: (() -> Void)?
     var repeatStopReason: (() -> StopReason?)?
+    var onCueForwarded: ((Cue) -> Void)?
 
     init(
         mode: DriveMode = .single,
@@ -318,13 +319,62 @@ final class ShutterEngine {
             if cue == .shutter {
                 totalShotCount += 1
             }
+            onCueForwarded?(cue)
             onFeedback?(FeedbackEvent(cue: cue, shouldPerformHaptic: hapticsEnabled))
         }
     }
 }
 
+enum BackgroundPressureBehavior: Equatable {
+    case unknown
+    case singleStageOnly
+    case twoStage
+}
+
+struct BackgroundPressDiagnostic: Equatable {
+    var pressureSupported = true
+    var peakStage: Int?
+    var pressureBehavior: BackgroundPressureBehavior = .unknown
+    var focused = false
+    var shutterCount = 0
+
+    mutating func observe(stage: Int, behavior: BackgroundPressureBehavior) {
+        if stage == 1 || stage == 2 {
+            peakStage = max(peakStage ?? 0, stage)
+        }
+        if behavior != .unknown && pressureBehavior != .twoStage {
+            pressureBehavior = behavior
+        }
+    }
+
+    static func statusTitle(for diagnostic: BackgroundPressDiagnostic?) -> String {
+        guard let diagnostic = diagnostic else {
+            return "等待背景按壓"
+        }
+        guard diagnostic.pressureSupported else {
+            return "上次背景按壓　不支援壓力 · 無對焦 · 無快門"
+        }
+
+        let focusLabel = diagnostic.focused ? "對焦" : "無對焦"
+        let shotLabel = diagnostic.shutterCount > 0 ? "快門 \(diagnostic.shutterCount) 次" : "無快門"
+        let singleStageSuffix = (diagnostic.pressureBehavior == .singleStageOnly) ? "（僅單段）" : ""
+
+        switch diagnostic.peakStage {
+        case 2:
+            let stageLabel = diagnostic.shutterCount > 0 ? "第二段" : "第二段（僅結束事件）"
+            return "上次背景按壓　\(stageLabel) · \(focusLabel) · \(shotLabel)"
+        case 1:
+            return "上次背景按壓　第一段\(singleStageSuffix) · \(focusLabel) · \(shotLabel)"
+        case 0:
+            return "上次背景按壓　僅收到點擊\(singleStageSuffix) · \(focusLabel) · \(shotLabel)"
+        default:
+            return "上次背景按壓　無壓力資料 · \(focusLabel) · \(shotLabel)"
+        }
+    }
+}
+
 enum BackgroundEvent: Equatable {
-    case pressure(stage: Int, endedOrCancelled: Bool)
+    case pressure(stage: Int, endedOrCancelled: Bool, behavior: BackgroundPressureBehavior = .unknown)
     case leftMouseDown(supportsPressure: Bool)
     case leftMouseUp
 }
@@ -345,7 +395,8 @@ final class BackgroundShutterRouter {
     private var removeMonitor: (() -> Void)?
     private var monitorGeneration: UInt64 = 0
     private var pressState: PressState = .idle
-    private(set) var lastPressureStage: Int?
+    private var allowTrailingPressureEnd = false
+    private(set) var lastPress: BackgroundPressDiagnostic?
 
     var isEnabled: Bool { removeMonitor != nil }
 
@@ -367,6 +418,9 @@ final class BackgroundShutterRouter {
 
         engine.repeatStopReason = { [weak self] in
             self?.backgroundRepeatStopReason()
+        }
+        engine.onCueForwarded = { [weak self] cue in
+            self?.recordForwardedCue(cue)
         }
     }
 
@@ -393,18 +447,21 @@ final class BackgroundShutterRouter {
 
         let remover = removeMonitor
         removeMonitor = nil
-        lastPressureStage = nil
+        allowTrailingPressureEnd = false
         remover?()
         stopActivePress(reason: .disabled)
+        lastPress = nil
         return false
     }
 
     func shutdown() {
         setEnabled(false)
         engine.repeatStopReason = nil
+        engine.onCueForwarded = nil
     }
 
     func stopActivePress(reason: StopReason) {
+        allowTrailingPressureEnd = false
         guard isPressActive else { return }
         pressState = .idle
         engine.stop(reason: reason)
@@ -418,48 +475,75 @@ final class BackgroundShutterRouter {
         }
 
         switch event {
-        case let .pressure(stage, endedOrCancelled):
+        case let .pressure(stage, endedOrCancelled, behavior):
             if endedOrCancelled || stage <= 0 {
+                recordTerminalPressure(stage: stage, behavior: behavior)
                 stopActivePress(reason: .release)
                 return
             }
             guard stage == 1 || stage == 2 else { return }
-            if case .idle = pressState {
+            allowTrailingPressureEnd = false
+            if !isPressActive {
                 pressState = .active(sawMouseDown: false)
-                lastPressureStage = nil
+                lastPress = BackgroundPressDiagnostic()
             }
-            lastPressureStage = max(lastPressureStage ?? 0, stage)
+            lastPress?.observe(stage: stage, behavior: behavior)
             engine.receive(stage: stage)
 
         case let .leftMouseDown(supportsPressure):
-            // A deep press can reach stage two before its first mouse-down arrives.
-            if case .active(sawMouseDown: true) = pressState {
-                stopActivePress(reason: .release)
+            allowTrailingPressureEnd = false
+            // A real pressure event can precede its mouse-down, even without a pressure flag.
+            if case .active(sawMouseDown: false) = pressState {
+                pressState = .active(sawMouseDown: true)
+                return
             }
-            guard supportsPressure else { return }
-            let needsFocus = !isPressActive
+            stopActivePress(reason: .release)
+            guard supportsPressure else {
+                lastPress = BackgroundPressDiagnostic(pressureSupported: false)
+                return
+            }
             pressState = .active(sawMouseDown: true)
-            if needsFocus {
-                lastPressureStage = 0
-                engine.receive(stage: 1)
-            }
+            lastPress = BackgroundPressDiagnostic(peakStage: 0)
+            engine.receive(stage: 1)
 
         case .leftMouseUp:
+            let wasActive = isPressActive
             stopActivePress(reason: .release)
+            allowTrailingPressureEnd = wasActive
         }
+    }
+
+    private func recordForwardedCue(_ cue: Cue) {
+        guard isPressActive else { return }
+        switch cue {
+        case .focus: lastPress?.focused = true
+        case .shutter: lastPress?.shutterCount += 1
+        }
+    }
+
+    private func recordTerminalPressure(stage: Int, behavior: BackgroundPressureBehavior) {
+        guard (0...2).contains(stage) else { return }
+        if !isPressActive && !allowTrailingPressureEnd {
+            guard stage > 0 else { return }
+            lastPress = BackgroundPressDiagnostic()
+        }
+        lastPress?.observe(stage: stage, behavior: behavior)
     }
 
     private func backgroundRepeatStopReason() -> StopReason? {
         guard isPressActive else { return nil }
         if !isEnabled {
+            allowTrailingPressureEnd = false
             pressState = .idle
             return .disabled
         }
         if isForegroundActive() {
+            allowTrailingPressureEnd = false
             pressState = .idle
             return .deactivation
         }
         if !isPrimaryButtonPressed() {
+            allowTrailingPressureEnd = true
             pressState = .idle
             return .release
         }

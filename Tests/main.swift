@@ -690,84 +690,357 @@ test("Disable and system sleep cancel background burst and reject stale ticks") 
 test("Background clicks and first-stage pressure never substitute for real stage two") {
     let h = BackgroundHarness(mode: .continuous)
     h.emit(.leftMouseDown(supportsPressure: true))
-    expect(h.router.lastPressureStage == 0, "A capable click reports no pressure stage")
+    expect(h.router.lastPress?.peakStage == 0, "A capable click reports no pressure stage")
     h.emit(.leftMouseUp)
     h.emit(.pressure(stage: 1, endedOrCancelled: false))
     h.emit(.pressure(stage: 3, endedOrCancelled: false))
     h.emit(.pressure(stage: 0, endedOrCancelled: true))
-    expect(h.router.lastPressureStage == 1, "Keep last true stage after release")
+    expect(h.router.lastPress?.peakStage == 1, "Keep last true stage after release")
     expect(h.engine.totalShotCount == 0 && h.scheduler.handles.isEmpty, "No timer or shot without stage two")
     h.emit(.pressure(stage: 2, endedOrCancelled: false))
     h.emit(.pressure(stage: 1, endedOrCancelled: false))
     h.emit(.leftMouseUp)
-    expect(h.router.lastPressureStage == 2 && h.engine.totalShotCount == 1, "Keep peak stage despite easing")
+    expect(h.router.lastPress?.peakStage == 2 && h.engine.totalShotCount == 1, "Keep peak stage despite easing")
     h.router.setEnabled(false)
-    expect(h.router.lastPressureStage == nil, "Turning off clears pressure status")
+    expect(h.router.lastPress?.peakStage == nil, "Turning off clears pressure status")
+}
+
+test("A late mouse-down without a pressure flag cannot split a real press") {
+    for stage in [1, 2] {
+        let h = BackgroundHarness(mode: .single)
+        h.emit(.pressure(stage: stage, endedOrCancelled: false))
+        h.emit(.leftMouseDown(supportsPressure: false))
+        h.emit(.pressure(stage: 2, endedOrCancelled: false))
+        h.emit(.leftMouseUp)
+        expect(h.events.map(\.cue) == [.focus, .shutter], "One press must yield one focus and one shot")
+        expect(h.router.lastPress?.shutterCount == 1, "Shot count matches forwarded events")
+    }
+}
+
+test("Background diagnostics distinguish unsupported pressure, single-stage behavior, focus, and burst shot counts") {
+    let h = BackgroundHarness(mode: .three)
+    expect(h.router.lastPress == nil, "Diagnostics start empty before any background press")
+    expect(BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "等待背景按壓", "Idle status title")
+
+    h.emit(.leftMouseDown(supportsPressure: false))
+    h.emit(.leftMouseUp)
+    expect(!h.router.isPressActive, "Plain mouse click should remain idle")
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(pressureSupported: false),
+        "Unsupported click records unsupported pressure without focus or shots"
+    )
+    expect(
+        BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　不支援壓力 · 無對焦 · 無快門",
+        "Unsupported pressure title"
+    )
+    expect(h.engine.totalShotCount == 0, "Unsupported click never fires")
+
+    // Pressure-capable click without pressure events records stage 0, focus, and zero shots.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.leftMouseUp)
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(peakStage: 0, focused: true),
+        "Capable click records focus with zero shots"
+    )
+    expect(
+        BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　僅收到點擊 · 對焦 · 無快門",
+        "Capable click status title"
+    )
+
+    // Single-stage-only target behavior records stage 1, focus, no shot, and single-stage distinction.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
+    h.emit(.pressure(stage: 0, endedOrCancelled: true, behavior: .singleStageOnly))
+    h.emit(.leftMouseUp)
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(peakStage: 1, pressureBehavior: .singleStageOnly, focused: true),
+        "Single-stage behavior is preserved after release"
+    )
+    expect(
+        BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　第一段（僅單段） · 對焦 · 無快門",
+        "Single-stage status title"
+    )
+
+    // Real stage 2 three-shot burst records all forwarded shots (including repeats).
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false, behavior: .twoStage))
+    h.scheduler.fireActive()
+    h.scheduler.fireActive()
+    h.emit(.leftMouseUp)
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(peakStage: 2, pressureBehavior: .twoStage, focused: true, shutterCount: 3),
+        "Three-shot burst diagnostic records all 3 forwarded shots"
+    )
+    expect(
+        BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　第二段 · 對焦 · 快門 3 次",
+        "Burst shot count status title"
+    )
+
+    // Continuous burst stopped by lost release keeps full forwarded shot count.
+    h.engine.setMode(.continuous)
+    h.emit(.pressure(stage: 2, endedOrCancelled: false, behavior: .twoStage))
+    h.scheduler.fireActive()
+    h.scheduler.fireActive()
+    h.primaryButtonPressed = false
+    h.scheduler.fireActive()
+    h.emit(.pressure(stage: 1, endedOrCancelled: true, behavior: .twoStage))
+    expect(!h.router.isPressActive && h.router.lastPress?.shutterCount == 3 && h.router.lastPress?.peakStage == 2,
+           "Lost-release stop and trailing end event preserve continuous burst shot count and peak stage")
+}
+
+test("Terminal pressure events retain real peak without fabricating shots and never clobber finished bursts") {
+    let h = BackgroundHarness(mode: .continuous)
+
+    // Active press receiving stage 2 only on ended/cancelled retains peak 2 with zero shots.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .twoStage))
+    h.emit(.pressure(stage: 2, endedOrCancelled: true, behavior: .twoStage))
+    expect(!h.router.isPressActive && h.engine.totalShotCount == 0 && h.scheduler.handles.isEmpty,
+           "Ended/cancelled stage 2 must never fire or schedule burst")
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(peakStage: 2, pressureBehavior: .twoStage, focused: true),
+        "Terminal stage 2 retains real peak with zero shots"
+    )
+    expect(
+        BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　第二段（僅結束事件） · 對焦 · 無快門",
+        "Terminal stage 2 status title"
+    )
+
+    // Invalid stage 3 on terminal event does not corrupt peak stage.
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .twoStage))
+    h.emit(.pressure(stage: 3, endedOrCancelled: true, behavior: .twoStage))
+    expect(!h.router.isPressActive && h.router.lastPress?.peakStage == 1 && h.router.lastPress?.shutterCount == 0,
+           "Invalid terminal stage 3 stops press without corrupting peak stage")
+
+    // Raced leftMouseUp before trailing terminal pressure promotes peak without fabricating shots.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .twoStage))
+    h.emit(.leftMouseUp)
+    h.emit(.pressure(stage: 2, endedOrCancelled: true, behavior: .twoStage))
+    expect(h.engine.totalShotCount == 0, "Trailing terminal stage 2 after leftMouseUp must never fire")
+    expect(h.router.lastPress?.peakStage == 2 && h.router.lastPress?.focused == true && h.router.lastPress?.shutterCount == 0,
+           "Trailing terminal stage 2 updates peak while preserving focus and zero shots")
+
+    // Raced leftMouseUp after a real stage-2 burst is not clobbered by trailing lower-stage terminal event.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false, behavior: .twoStage))
+    h.scheduler.fireActive()
+    h.emit(.leftMouseUp)
+    h.emit(.pressure(stage: 1, endedOrCancelled: true, behavior: .twoStage))
+    expect(h.router.lastPress?.peakStage == 2 && h.router.lastPress?.shutterCount == 2,
+           "Trailing stage-1 end after leftMouseUp must not clobber peak 2 or burst shot count")
+
+    // Standalone terminal stage 2 while idle records peak 2 with no focus and no shot.
+    h.emit(.pressure(stage: 2, endedOrCancelled: true, behavior: .twoStage))
+    expect(h.engine.totalShotCount == 2, "Standalone terminal stage 2 must not fire")
+    expect(
+        h.router.lastPress == BackgroundPressDiagnostic(peakStage: 2, pressureBehavior: .twoStage),
+        "Standalone terminal stage 2 records peak without focus or shots"
+    )
+}
+
+test("Foreground shots stay isolated from background diagnostics and shutdown detaches hooks") {
+    let h = BackgroundHarness(mode: .single, foregroundActive: false)
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
+    h.emit(.leftMouseUp)
+    let saved = h.router.lastPress
+
+    // Foreground press increments engine.totalShotCount without mutating background lastPress.
+    h.foregroundActive = true
+    h.engine.receive(stage: 1)
+    h.engine.receive(stage: 2)
+    h.engine.receive(stage: 0)
+    expect(h.engine.totalShotCount == 1, "Foreground shot increments shared foreground count")
+    expect(h.router.lastPress == saved, "Foreground press must not overwrite background last-press diagnostic")
+
+    // Blocked background event while foreground active does not overwrite lastPress.
+    h.emit(.leftMouseDown(supportsPressure: false))
+    expect(h.router.lastPress == saved, "Blocked event while foreground active leaves lastPress intact")
+
+    h.router.shutdown()
+    expect(h.router.lastPress == nil && h.engine.repeatStopReason == nil && h.engine.onCueForwarded == nil,
+           "Shutdown clears diagnostics and detaches engine hooks")
 }
 
 // MARK: - FocusGrid tests
 
-test("FocusGrid returns empty on invalid or flat inputs") {
-    expect(FocusGrid.cells(luma: [], width: 0, height: 0).isEmpty, "Empty buffer returns empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 88 * 56), width: -88, height: 56).isEmpty, "Negative width returns empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 100), width: Int.max, height: 2).isEmpty, "Overflowing dimensions return empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 70), width: 10, height: 7).isEmpty, "Width < 11 returns empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 88 * 56 - 1), width: 88, height: 56).isEmpty, "Truncated buffer returns empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 0, count: 88 * 56), width: 88, height: 56).isEmpty, "Flat black returns empty")
-    expect(FocusGrid.cells(luma: [UInt8](repeating: 200, count: 132 * 84), width: 132, height: 84).isEmpty, "Flat gray 132x84 returns empty")
-
-    var ramp = [UInt8](repeating: 0, count: 88 * 56)
-    for y in 0..<56 {
-        for x in 0..<88 { ramp[y * 88 + x] = UInt8(x) }
-    }
-    expect(FocusGrid.cells(luma: ramp, width: 88, height: 56).isEmpty, "Smooth subtle ramp returns empty")
-}
-
-test("FocusGrid preserves top-left row-major orientation, shifts with position, and biases modestly toward center") {
-    func box(_ w: Int, _ h: Int, xs: Range<Int>, ys: Range<Int>, value: UInt8 = 240) -> [UInt8] {
-        var img = [UInt8](repeating: 16, count: w * h)
-        for y in ys { for x in xs { img[y * w + x] = value } }
-        return img
-    }
-
-    // Top-left box in 88x56 (inside cell 0: x 2..<6, y 2..<6).
-    let topLeft = FocusGrid.cells(luma: box(88, 56, xs: 2..<6, ys: 2..<6), width: 88, height: 56)
-    expect(topLeft == [0], "Top-left feature must map to cell 0, got \(topLeft)")
-
-    // Bottom-right box in 132x84 (inside cell 76: x 122..<130, y 74..<82).
-    let bottomRight = FocusGrid.cells(luma: box(132, 84, xs: 122..<130, ys: 74..<82), width: 132, height: 84)
-    expect(bottomRight == [76], "Bottom-right feature must map to cell 76, got \(bottomRight)")
-
-    // Position shift: left bar (col 2) vs right bar (col 8).
-    let leftCells = FocusGrid.cells(luma: box(88, 56, xs: 18..<22, ys: 16..<40), width: 88, height: 56)
-    let rightCells = FocusGrid.cells(luma: box(88, 56, xs: 66..<70, ys: 16..<40), width: 88, height: 56)
-    expect(!leftCells.isEmpty && leftCells.allSatisfy { $0 % 11 == 2 }, "Left bar selects col 2 cells, got \(leftCells)")
-    expect(!rightCells.isEmpty && rightCells.allSatisfy { $0 % 11 == 8 }, "Right bar selects col 8 cells, got \(rightCells)")
-    expect(leftCells == FocusGrid.cells(luma: box(88, 56, xs: 18..<22, ys: 16..<40), width: 88, height: 56), "Selection must be deterministic")
-
-    // Equal contrast near center (cell 37) vs corner (cell 0): center bias ranks 37 first.
-    var dual = box(88, 56, xs: 2..<6, ys: 2..<6)
-    for y in 26..<30 { for x in 34..<38 { dual[y * 88 + x] = 240 } }
-    let dualCells = FocusGrid.cells(luma: dual, width: 88, height: 56)
-    expect(dualCells.first == 37 && dualCells.contains(0), "Center bias should rank cell 37 ahead of corner cell 0, got \(dualCells)")
-}
-
-test("FocusGrid caps at 8 unique cells and never selects center cell 38") {
-    for (w, h) in [(88, 56), (132, 84)] {
-        var checker = [UInt8](repeating: 0, count: w * h)
-        for y in 0..<h {
-            for x in 0..<w { checker[y * w + x] = ((x + y) & 1 == 0) ? 255 : 0 }
+private func isSingleConnectedCluster(_ cells: [Int]) -> Bool {
+    guard let first = cells.first else { return true }
+    let target = Set(cells)
+    var seen: Set<Int> = [first]
+    var queue = [first]
+    while let current = queue.popLast() {
+        let r = current / FocusGrid.cols, c = current % FocusGrid.cols
+        for dr in -1...1 {
+            for dc in -1...1 where dr != 0 || dc != 0 {
+                let nr = r + dr, nc = c + dc
+                guard nr >= 0 && nr < FocusGrid.rows && nc >= 0 && nc < FocusGrid.cols else { continue }
+                let idx = nr * FocusGrid.cols + nc
+                if target.contains(idx) && seen.insert(idx).inserted {
+                    queue.append(idx)
+                }
+            }
         }
-        let cells = FocusGrid.cells(luma: checker, width: w, height: h)
-        expect(cells.count == 8, "Busy contrast image must cap at 8 cells, got \(cells.count)")
-        expect(Set(cells).count == cells.count, "Returned cells must be unique")
-        expect(cells.allSatisfy { $0 >= 0 && $0 < 77 && $0 != 38 }, "All cells must be in 0..<77 and avoid center 38")
+    }
+    return seen.count == target.count
+}
+
+private func makeLuma(_ w: Int, _ h: Int, background: UInt8 = 16, draw: (inout [UInt8]) -> Void = { _ in }) -> [UInt8] {
+    var img = [UInt8](repeating: background, count: w * h)
+    draw(&img)
+    return img
+}
+
+private func paintBox(_ img: inout [UInt8], w: Int, xs: Range<Int>, ys: Range<Int>, value: UInt8 = 240) {
+    for y in ys { for x in xs { img[y * w + x] = value } }
+}
+
+test("FocusGrid returns empty on malformed buffers and flat scenes") {
+    expect(FocusGrid.cells(luma: [], width: 0, height: 0).isEmpty, "Empty buffer returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 176 * 112), width: -176, height: 112).isEmpty, "Negative width returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 176 * 112), width: 176, height: -112).isEmpty, "Negative height returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 100), width: Int.max, height: 2).isEmpty, "Overflowing dimensions return empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 16 * 11), width: 16, height: 11).isEmpty, "Width < cols returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 17 * 10), width: 17, height: 10).isEmpty, "Height < rows returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 176 * 112 - 1), width: 176, height: 112).isEmpty, "Truncated buffer returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 176 * 112 + 1), width: 176, height: 112).isEmpty, "Oversized buffer returns empty")
+
+    expect(FocusGrid.cells(luma: makeLuma(176, 112, background: 0), width: 176, height: 112).isEmpty, "Flat black returns empty")
+    expect(FocusGrid.cells(luma: makeLuma(176, 112, background: 200), width: 176, height: 112).isEmpty, "Flat gray returns empty")
+    let ramp = makeLuma(176, 112) { img in
+        for y in 0..<112 { for x in 0..<176 { img[y * 176 + x] = UInt8(x) } }
+    }
+    expect(FocusGrid.cells(luma: ramp, width: 176, height: 112).isEmpty, "Smooth subtle ramp returns empty")
+}
+
+test("FocusGrid is deterministic, preserves central targets, and varies shape/count within one connected cluster") {
+    let centerCell = 5 * FocusGrid.cols + 8
+
+    // Strictly centered tiny target must select the center cell (never dropped) and tolerate non-finite focus safely.
+    let centerDot = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 85..<91, ys: 53..<59) }
+    let centerHit = FocusGrid.cells(luma: centerDot, width: 176, height: 112)
+    expect(centerHit == [centerCell], "Central target must select center cell \(centerCell), got \(centerHit)")
+    expect(FocusGrid.cells(luma: centerDot, width: 176, height: 112, focus: CGPoint(x: CGFloat.nan, y: CGFloat.infinity)) == centerHit,
+           "Non-finite focus falls back safely to centered bias")
+
+    // Varying shapes: horizontal bar vs vertical bar vs compact 2D subject vs dense checkerboard.
+    let hBar = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 55..<121, ys: 54..<58) }
+    let vBar = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 86..<90, ys: 24..<88) }
+    let compact2D = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 74..<102, ys: 42..<70) }
+    let hCells = FocusGrid.cells(luma: hBar, width: 176, height: 112)
+    let vCells = FocusGrid.cells(luma: vBar, width: 176, height: 112)
+    let boxCells = FocusGrid.cells(luma: compact2D, width: 176, height: 112)
+
+    expect(hCells == FocusGrid.cells(luma: hBar, width: 176, height: 112), "Selection must be deterministic")
+    expect(hCells.count >= 3 && hCells.allSatisfy { $0 / FocusGrid.cols == 5 }, "Horizontal bar forms horizontal strip, got \(hCells)")
+    expect(vCells.count >= 3 && vCells.allSatisfy { $0 % FocusGrid.cols == 8 }, "Vertical bar forms vertical strip, got \(vCells)")
+    expect(boxCells.count >= 4 && boxCells.count <= FocusGrid.limit, "Compact 2D target grows a multi-cell cluster, got \(boxCells)")
+    expect(Set(boxCells.map { $0 / FocusGrid.cols }).count >= 2 && Set(boxCells.map { $0 % FocusGrid.cols }).count >= 2,
+           "Compact 2D target spans rows and cols, got \(boxCells)")
+    expect(isSingleConnectedCluster(hCells) && isSingleConnectedCluster(vCells) && isSingleConnectedCluster(boxCells),
+           "All clusters must be single 8-connected components")
+
+    // Dense uniform texture caps at limit, stays tightly connected around center, and includes center cell.
+    let checker = makeLuma(176, 112) { img in
+        for y in 0..<112 { for x in 0..<176 { img[y * 176 + x] = ((x + y) & 1 == 0) ? 255 : 0 } }
+    }
+    let dense = FocusGrid.cells(luma: checker, width: 176, height: 112)
+    expect(dense.count == FocusGrid.limit && Set(dense).count == dense.count, "Dense texture caps at \(FocusGrid.limit) unique cells, got \(dense.count)")
+    expect(dense.contains(centerCell) && isSingleConnectedCluster(dense), "Dense cluster includes center and stays connected, got \(dense)")
+    expect(dense.allSatisfy { abs($0 % FocusGrid.cols - 8) <= 2 && abs($0 / FocusGrid.cols - 5) <= 2 },
+           "Dense cluster stays tightly bounded near cursor, got \(dense)")
+}
+
+test("FocusGrid tracks moving shapes smoothly without scatter") {
+    let leftImg = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 22..<46, ys: 44..<68) }
+    let midImg = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 76..<100, ys: 44..<68) }
+    let rightImg = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 130..<154, ys: 44..<68) }
+    let topImg = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 76..<100, ys: 12..<36) }
+    let botImg = makeLuma(176, 112) { paintBox(&$0, w: 176, xs: 76..<100, ys: 76..<100) }
+
+    let left = FocusGrid.cells(luma: leftImg, width: 176, height: 112)
+    let mid = FocusGrid.cells(luma: midImg, width: 176, height: 112)
+    let right = FocusGrid.cells(luma: rightImg, width: 176, height: 112)
+    let top = FocusGrid.cells(luma: topImg, width: 176, height: 112)
+    let bot = FocusGrid.cells(luma: botImg, width: 176, height: 112)
+
+    func meanCol(_ cs: [Int]) -> Double { Double(cs.map { $0 % FocusGrid.cols }.reduce(0, +)) / Double(cs.count) }
+    func meanRow(_ cs: [Int]) -> Double { Double(cs.map { $0 / FocusGrid.cols }.reduce(0, +)) / Double(cs.count) }
+
+    expect(!left.isEmpty && !mid.isEmpty && !right.isEmpty && !top.isEmpty && !bot.isEmpty, "Moving shape must always be detected")
+    expect(meanCol(left) < meanCol(mid) && meanCol(mid) < meanCol(right), "Cluster must shift right with moving shape")
+    expect(meanRow(top) < meanRow(bot), "Cluster must shift down with moving shape")
+    expect([left, mid, right, top, bot].allSatisfy(isSingleConnectedCluster), "Every shifted position stays a single connected cluster")
+}
+
+test("FocusGrid locks onto one target near true cursor without scattering across dual targets") {
+    // Target A near center (moderate contrast) + Target B at top-left corner (higher contrast).
+    let dual = makeLuma(176, 112) { img in
+        paintBox(&img, w: 176, xs: 2..<24, ys: 2..<24, value: 255)    // Corner target (rows 0..2, cols 0..2)
+        paintBox(&img, w: 176, xs: 78..<98, ys: 46..<66, value: 160)  // Center target (rows 4..6, cols 7..9)
     }
 
-    // Bright patch strictly centered on cell 38 (x 41..<47, y 25..<31 in 88x56) must still exclude 38.
-    var centerOnly = [UInt8](repeating: 16, count: 88 * 56)
-    for y in 25..<31 { for x in 41..<47 { centerOnly[y * 88 + x] = 240 } }
-    expect(!FocusGrid.cells(luma: centerOnly, width: 88, height: 56).contains(38), "Center cell 38 must never be selected")
+    // Center cursor -> selects ONLY center target, zero corner cells.
+    let centerPick = FocusGrid.cells(luma: dual, width: 176, height: 112, focus: CGPoint(x: 0.5, y: 0.5))
+    expect(!centerPick.isEmpty && isSingleConnectedCluster(centerPick), "Center dual pick must be a single connected cluster")
+    expect(centerPick.allSatisfy { ($0 % FocusGrid.cols) >= 6 && ($0 / FocusGrid.cols) >= 3 },
+           "Center cursor must ignore disconnected corner target, got \(centerPick)")
+
+    // True cursor at top-left edge (as when clamped at screen edge) -> selects ONLY corner target, zero center cells.
+    let edgePick = FocusGrid.cells(luma: dual, width: 176, height: 112, focus: CGPoint(x: 0.04, y: 0.06))
+    expect(!edgePick.isEmpty && isSingleConnectedCluster(edgePick), "Edge dual pick must be a single connected cluster")
+    expect(edgePick.allSatisfy { ($0 % FocusGrid.cols) <= 3 && ($0 / FocusGrid.cols) <= 3 },
+           "Edge cursor must lock onto corner target without jumping to center, got \(edgePick)")
+}
+
+test("FocusGrid handles edge clamping, display switches, and compact Sony rect geometry") {
+    let leftScreen = CGRect(x: -1920, y: -100, width: 1920, height: 1080)
+    let mainScreen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let screens = [leftScreen, mainScreen]
+
+    expect(FocusGrid.displayIndex(for: CGPoint(x: 10, y: 10), in: []) == nil, "Empty screen list returns nil")
+    expect(FocusGrid.displayIndex(for: CGPoint(x: -2000, y: 500), in: screens) == nil, "Do not sample an unrelated screen")
+    expect(FocusGrid.displayIndex(for: CGPoint(x: -500, y: 400), in: screens) == 0, "Point on external display picks index 0")
+    expect(FocusGrid.displayIndex(for: CGPoint(x: 0, y: 400), in: screens) == 1, "Shared seam x=0 picks main display")
+    expect(FocusGrid.displayIndex(for: CGPoint(x: 1512, y: 982), in: screens) == 1, "Exact outer maxX/maxY edge stays on main display")
+    expect(FocusGrid.displayIndex(for: CGPoint(x: -1920, y: 980), in: screens) == 0, "Exact top-left corner of external display picks index 0")
+
+    // Corner clamping and sourceRect/focusPoint orientation on both displays.
+    let extTopLeft = FocusGrid.placement(cursor: CGPoint(x: -1920, y: 980), in: leftScreen, screen: leftScreen)!
+    expect(extTopLeft.panelFrame == leftScreen, "Background panel covers entire cursor display")
+    expect(extTopLeft.sampleRect == CGRect(x: -1920, y: 868, width: 176, height: 112), "External top-left sample rect clamps inside display")
+    expect(extTopLeft.sourceRect == CGRect(x: 0, y: 0, width: 176, height: 112), "External top-left sourceRect maps to display-local (0,0)")
+    expect(abs(extTopLeft.focusPoint.x) < 1e-6 && abs(extTopLeft.focusPoint.y) < 1e-6, "Top-left corner focusPoint is (0,0)")
+
+    let mainBotRight = FocusGrid.placement(cursor: CGPoint(x: 1512, y: 0), in: mainScreen, screen: mainScreen)!
+    expect(mainBotRight.sampleRect == CGRect(x: 1336, y: 0, width: 176, height: 112), "Main bottom-right sample rect clamps inside display")
+    expect(mainBotRight.sourceRect == CGRect(x: 1336, y: 870, width: 176, height: 112), "Main bottom-right sourceRect stays within display bounds")
+    expect(abs(mainBotRight.focusPoint.x - 1) < 1e-6 && abs(mainBotRight.focusPoint.y - 1) < 1e-6, "Bottom-right corner focusPoint is (1,1)")
+
+    // Static stability & shift tracking: small tremor keeps sampleRect stationary, larger shift moves it cleanly.
+    let p1 = FocusGrid.placement(cursor: CGPoint(x: 700, y: 450), in: mainScreen, screen: mainScreen)!
+    let p2 = FocusGrid.placement(cursor: CGPoint(x: 702, y: 451), in: mainScreen, screen: mainScreen,
+                                 previousSampleOrigin: p1.sampleRect.origin)!
+    let p3 = FocusGrid.placement(cursor: CGPoint(x: 730, y: 450), in: mainScreen, screen: mainScreen,
+                                 previousSampleOrigin: p2.sampleRect.origin)!
+    expect(p1.sampleRect == p2.sampleRect, "Small tremor keeps localized sampleRect stable")
+    expect(p3.sampleRect.minX > p1.sampleRect.minX, "Deliberate shift moves localized sampleRect")
+
+    // Compact square & fallback rects stay strictly inside panel bounds on edges.
+    let extBounds = CGRect(origin: .zero, size: leftScreen.size)
+    let fallbackRects = FocusGrid.rects(for: [], in: extTopLeft)
+    expect(fallbackRects.count == 1 && fallbackRects[0].width == FocusGrid.fallbackSize && extBounds.contains(fallbackRects[0]),
+           "Fallback renders a single small square inside panel bounds")
+
+    let adjacent = FocusGrid.rects(for: [0, 1], in: extTopLeft)
+    expect(adjacent.count == 2 && adjacent.allSatisfy { $0.width == FocusGrid.squareSize && $0.height == FocusGrid.squareSize && extBounds.contains($0) },
+           "Cluster squares use compact dimensions and stay inside panel bounds")
+    expect(adjacent[1].minX - adjacent[0].minX == FocusGrid.pitch, "Adjacent squares advance by exact pitch")
+
+    // Area smaller than 176x112 returns nil cleanly.
+    expect(FocusGrid.placement(cursor: CGPoint(x: 50, y: 50), in: CGRect(x: 0, y: 0, width: 100, height: 100), screen: mainScreen) == nil,
+           "Area smaller than localized sample size returns nil")
 }
 
 print("ShutterPad tests passed (\(passedTests) suites).")

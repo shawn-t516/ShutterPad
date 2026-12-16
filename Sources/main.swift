@@ -215,7 +215,7 @@ final class ShutterView: NSView {
             stopPress(reason: .deactivation)
             return
         }
-        guard event.phase != .cancelled && event.phase != .ended else {
+        guard event.phase.intersection([.ended, .cancelled]).isEmpty else {
             stopPress(reason: .release)
             return
         }
@@ -440,7 +440,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     private var isForegroundViewfinderActive: Bool {
         guard let window = window else { return false }
-        return NSApp.isActive && window.isVisible && !window.isMiniaturized && window.isKeyWindow
+        return NSApp.isActive && !NSApp.isHidden && window.isVisible && !window.isMiniaturized && window.isKeyWindow
+    }
+
+    private static func pressureBehaviorSupport(_ behavior: NSEvent.PressureBehavior) -> BackgroundPressureBehavior {
+        switch behavior {
+        case .primaryClick, .primaryGeneric, .primaryAccelerator:
+            return .singleStageOnly
+        case .primaryDefault, .primaryDeepClick, .primaryDeepDrag:
+            return .twoStage
+        case .unknown:
+            return .unknown
+        @unknown default:
+            return .unknown
+        }
     }
 
     private func setupBackgroundShutter() {
@@ -457,8 +470,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                 guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { event in
                     switch event.type {
                     case .pressure:
-                        let ended = event.phase == .ended || event.phase == .cancelled
-                        emit(.pressure(stage: event.stage, endedOrCancelled: ended))
+                        let ended = !event.phase.intersection([.ended, .cancelled]).isEmpty
+                        emit(.pressure(
+                            stage: event.stage,
+                            endedOrCancelled: ended,
+                            behavior: Self.pressureBehaviorSupport(event.pressureBehavior)
+                        ))
                     case .leftMouseDown:
                         emit(.leftMouseDown(supportsPressure: event.associatedEventsMask.contains(.pressure)))
                     case .leftMouseUp:
@@ -751,12 +768,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         focusBoxItem.state = pad.focusOverlay.isEnabled ? .on : .off
         let enabled = backgroundMenuItem.state == .on
         pressureStatus.isHidden = !enabled
-        switch background?.lastPressureStage {
-        case 2: pressureStatus.title = "上次背景按壓　第二段 · 快門"
-        case 1: pressureStatus.title = "上次背景按壓　第一段 · 對焦"
-        case 0: pressureStatus.title = "上次背景按壓　僅收到點擊"
-        default: pressureStatus.title = "等待背景按壓"
-        }
+        pressureStatus.title = BackgroundPressDiagnostic.statusTitle(for: background?.lastPress)
         if #available(macOS 14, *) {
             pixelItem.isEnabled = enabled && pad.focusOverlay.isEnabled
             pixelItem.state = pad.focusOverlay.sampleOtherApps ? .on : .off
@@ -788,6 +800,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     func windowDidResignKey(_ notification: Notification) {
         pad.stopPress(reason: .deactivation)
+    }
+
+    func applicationWillBecomeActive(_ notification: Notification) {
+        background?.stopActivePress(reason: .deactivation)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
