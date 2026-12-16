@@ -431,4 +431,260 @@ test("MainQueueRepeatingScheduler fires and cancels cleanly") {
     expect(activeTicks == 2, "Cancelled handle must not fire additional ticks")
 }
 
+// MARK: - BackgroundShutterRouter tests
+
+final class FakeBackgroundMonitor {
+    var shouldFailInstall = false
+    private(set) var installCount = 0
+    private(set) var removeCount = 0
+    private(set) var callbacks: [(BackgroundEvent) -> Void] = []
+
+    var activeMonitorCount: Int { installCount - removeCount }
+
+    func install(_ callback: @escaping (BackgroundEvent) -> Void) -> (() -> Void)? {
+        if shouldFailInstall { return nil }
+        installCount += 1
+        callbacks.append(callback)
+        var removed = false
+        return { [weak self] in
+            guard !removed else { return }
+            removed = true
+            self?.removeCount += 1
+        }
+    }
+
+    func emit(_ event: BackgroundEvent) {
+        callbacks.last?(event)
+    }
+}
+
+final class BackgroundHarness {
+    let scheduler = FakeScheduler()
+    let engine: ShutterEngine
+    let monitor = FakeBackgroundMonitor()
+    var foregroundActive: Bool
+    var primaryButtonPressed: Bool
+    var events: [FeedbackEvent] = []
+    var router: BackgroundShutterRouter!
+
+    init(
+        mode: DriveMode = .single,
+        hapticsEnabled: Bool = true,
+        foregroundActive: Bool = false,
+        primaryButtonPressed: Bool = true,
+        enabled: Bool = true
+    ) {
+        self.engine = ShutterEngine(mode: mode, hapticsEnabled: hapticsEnabled, scheduler: scheduler)
+        self.foregroundActive = foregroundActive
+        self.primaryButtonPressed = primaryButtonPressed
+        self.engine.onFeedback = { [weak self] in self?.events.append($0) }
+        self.router = BackgroundShutterRouter(
+            engine: engine,
+            isForegroundActive: { [weak self] in self?.foregroundActive ?? false },
+            isPrimaryButtonPressed: { [weak self] in self?.primaryButtonPressed ?? false },
+            installMonitor: monitor.install
+        )
+        if enabled {
+            router.setEnabled(true)
+        }
+    }
+
+    func emit(_ event: BackgroundEvent) { monitor.emit(event) }
+}
+
+test("BackgroundShutterRouter defaults OFF, handles failed install, and tears down cleanly") {
+    let h = BackgroundHarness(enabled: false)
+    expect(!h.router.isEnabled && h.monitor.installCount == 0, "Background shutter must default OFF with no monitor")
+
+    h.monitor.shouldFailInstall = true
+    expect(!h.router.setEnabled(true) && !h.router.isEnabled && h.monitor.installCount == 0, "Failed install keeps router OFF")
+
+    h.monitor.shouldFailInstall = false
+    expect(h.router.setEnabled(true) && h.router.setEnabled(true), "Enable succeeds and is idempotent")
+    expect(h.monitor.installCount == 1 && h.monitor.activeMonitorCount == 1, "Single monitor active")
+
+    expect(!h.router.setEnabled(false) && !h.router.setEnabled(false), "Disable is idempotent")
+    expect(h.monitor.removeCount == 1 && h.monitor.activeMonitorCount == 0, "Monitor removed once on disable")
+
+    expect(h.router.setEnabled(true) && h.monitor.installCount == 2, "Re-enable installs fresh monitor")
+    h.router.shutdown()
+    expect(!h.router.isEnabled && h.monitor.removeCount == 2 && h.engine.repeatStopReason == nil, "Shutdown removes monitor and hook")
+
+    // Deinit removes monitor and cancels active burst.
+    let deinitHarness = BackgroundHarness(mode: .continuous)
+    deinitHarness.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(deinitHarness.monitor.activeMonitorCount == 1 && deinitHarness.scheduler.activeHandles.count == 1, "Burst active before deinit")
+    deinitHarness.router = nil
+    expect(deinitHarness.monitor.activeMonitorCount == 0 && deinitHarness.scheduler.activeHandles.isEmpty, "Deinit removes monitor and cancels burst")
+    expect(!deinitHarness.engine.isRepeating && deinitHarness.engine.stage == 0, "Deinit resets engine")
+}
+
+test("Stale monitor callbacks after disable or re-enable are ignored") {
+    let h = BackgroundHarness()
+    let staleCallback = h.monitor.callbacks[0]
+    h.router.setEnabled(false)
+
+    staleCallback(.pressure(stage: 1, endedOrCancelled: false))
+    staleCallback(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.events.isEmpty, "Stale callback after disable must emit nothing")
+
+    h.router.setEnabled(true)
+    staleCallback(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.events.isEmpty, "Previous generation callback must be dropped")
+
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.events.map(\.cue) == [.focus, .shutter], "Current monitor generation routes normally")
+}
+
+test("Plain mouse click never fires; pressure-capable leftMouseDown falls back to stage 1 without double firing") {
+    let h = BackgroundHarness(mode: .single, hapticsEnabled: false)
+
+    // Plain mouse click produces zero cues.
+    h.emit(.leftMouseDown(supportsPressure: false))
+    h.emit(.leftMouseUp)
+    expect(h.events.isEmpty && !h.router.isPressActive, "Plain mouse click must never focus or fire")
+
+    // Pressure-capable leftMouseDown without pressure events focuses once and resets on mouseUp.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    expect(h.events == [FeedbackEvent(cue: .focus, shouldPerformHaptic: false)], "Trackpad mouseDown falls back to stage-1 focus")
+    expect(h.engine.totalShotCount == 0, "Trackpad mouseDown fallback must never fire shutter")
+    h.emit(.leftMouseUp)
+    expect(!h.router.isPressActive && h.engine.stage == 0, "leftMouseUp resets fallback press")
+
+    // leftMouseDown -> pressure(1) -> pressure(2): no double focus or double fire.
+    h.events.removeAll()
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    h.emit(.leftMouseUp)
+    expect(h.events.map(\.cue) == [.focus, .shutter], "No double focus/fire when mouseDown precedes pressure")
+
+    for firstStage in [1, 2] {
+        h.events.removeAll()
+        h.emit(.pressure(stage: firstStage, endedOrCancelled: false))
+        h.emit(.leftMouseDown(supportsPressure: true))
+        h.emit(.pressure(stage: 2, endedOrCancelled: false))
+        h.emit(.pressure(stage: 0, endedOrCancelled: false))
+        h.emit(.leftMouseUp)
+        expect(h.events.map(\.cue) == [.focus, .shutter], "Stage \(firstStage) before mouseDown must not duplicate cues")
+    }
+}
+
+test("Background routing reuses shared mode and haptics and resets on leftMouseUp or ended pressure") {
+    let h = BackgroundHarness(mode: .three, hapticsEnabled: true)
+
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    h.scheduler.fireActive()
+    expect(h.events.map(\.cue) == [.focus, .shutter, .shutter], "Three-shot mode repeats in background")
+    expect(h.events.allSatisfy(\.shouldPerformHaptic), "Shared haptics setting is reused")
+
+    let handle = h.scheduler.handles[0]
+    h.emit(.leftMouseUp)
+    expect(handle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "leftMouseUp cancels burst and resets")
+    handle.fireEvenIfCancelled()
+    expect(h.engine.totalShotCount == 2, "Stale tick after leftMouseUp is dropped")
+
+    h.engine.hapticsEnabled = false
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.events.last == FeedbackEvent(cue: .shutter, shouldPerformHaptic: false), "Updated haptics applies immediately")
+    h.emit(.pressure(stage: 2, endedOrCancelled: true))
+    expect(!h.engine.isRepeating && !h.router.isPressActive, "Ended pressure phase cancels burst")
+}
+
+test("Foreground guard blocks background events and foreground return cancels active background burst") {
+    let h = BackgroundHarness(mode: .continuous, foregroundActive: true)
+
+    // Foreground active: foreground press runs undisturbed while background monitor events are ignored.
+    h.engine.receive(stage: 1)
+    h.engine.receive(stage: 2)
+    h.emit(.leftMouseUp)
+    h.emit(.pressure(stage: 0, endedOrCancelled: true))
+    expect(h.engine.isRepeating && h.engine.totalShotCount == 1, "Background events while foreground active do not clobber foreground press")
+    h.scheduler.fireActive()
+    expect(h.engine.totalShotCount == 2, "Foreground burst continues normally")
+    h.engine.stop(reason: .release)
+
+    // Background burst starts once foreground inactive, then foreground return cancels it.
+    h.foregroundActive = false
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    let bgHandle = h.scheduler.handles.last!
+    expect(h.engine.isRepeating && h.router.isPressActive && h.engine.totalShotCount == 3, "Background burst active")
+
+    h.foregroundActive = true
+    h.router.stopActivePress(reason: .deactivation)
+    expect(bgHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Foreground return cancels background burst")
+    bgHandle.fireEvenIfCancelled()
+    expect(h.engine.totalShotCount == 3, "Stale tick after foreground return is dropped")
+
+    // Pre-tick foreground check stops background burst even before explicit stopActivePress.
+    h.foregroundActive = false
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.engine.totalShotCount == 4, "New background burst shot #1")
+    h.foregroundActive = true
+    h.scheduler.fireActive()
+    expect(!h.engine.isRepeating && !h.router.isPressActive && h.engine.totalShotCount == 4, "Pre-tick foreground check stops background burst")
+}
+
+test("Lost release halts background burst via primary-button check and recovers on next press; foreground remains uncapped") {
+    let h = BackgroundHarness(mode: .continuous)
+
+    // Background continuous burst continues while primary button stays physically pressed.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    for _ in 0..<10 {
+        h.scheduler.fireActive()
+    }
+    expect(h.engine.totalShotCount == 11 && h.engine.isRepeating, "Continuous background burst has no arbitrary cap while held")
+
+    // Lost release: primary button released without mouseUp/pressure(0) stops burst on next tick.
+    h.primaryButtonPressed = false
+    let lostReleaseHandle = h.scheduler.handles.last!
+    h.scheduler.fireActive()
+    expect(lostReleaseHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Primary-button check stops runaway burst")
+    expect(h.engine.totalShotCount == 11, "Lost release tick must not fire an extra shot")
+
+    // Lost release in single mode clears cleanly on next leftMouseDown.
+    h.primaryButtonPressed = true
+    h.engine.setMode(.single)
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.engine.totalShotCount == 12 && h.router.isPressActive, "Single shot fired")
+    h.emit(.leftMouseDown(supportsPressure: false))
+    expect(!h.router.isPressActive && h.engine.totalShotCount == 12, "Plain mouse click clears stale fired press without firing")
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    expect(h.engine.totalShotCount == 13, "Fresh Force Touch press works after lost release")
+
+    // Foreground continuous burst is unaffected by background primary-button check.
+    let fg = BackgroundHarness(mode: .continuous, foregroundActive: true, primaryButtonPressed: false)
+    fg.engine.receive(stage: 1)
+    fg.engine.receive(stage: 2)
+    for _ in 0..<10 {
+        fg.scheduler.fireActive()
+    }
+    expect(fg.engine.totalShotCount == 11 && fg.engine.isRepeating, "Foreground burst unaffected by background button check")
+}
+
+test("Disable and system sleep cancel background burst and reject stale ticks") {
+    let h = BackgroundHarness(mode: .continuous)
+
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    let disableHandle = h.scheduler.handles.last!
+    h.router.setEnabled(false)
+    expect(disableHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Disable cancels active burst")
+    disableHandle.fireEvenIfCancelled()
+    expect(h.engine.totalShotCount == 1, "Stale tick after disable is ignored")
+
+    h.router.setEnabled(true)
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    let sleepHandle = h.scheduler.handles.last!
+    h.router.stopActivePress(reason: .sleep)
+    expect(sleepHandle.isCancelled && !h.engine.isRepeating && !h.router.isPressActive, "Sleep cancels active burst")
+    expect(h.router.isEnabled, "Sleep preserves user opt-in toggle state")
+    sleepHandle.fireEvenIfCancelled()
+    expect(h.engine.totalShotCount == 2, "Stale tick after sleep is ignored")
+}
+
 print("PressCycle & ShutterEngine tests passed (\(passedTests) suites).")

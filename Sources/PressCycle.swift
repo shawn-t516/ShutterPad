@@ -50,6 +50,8 @@ enum StopReason: Equatable {
     case hide
     case deactivation
     case modeChange
+    case disabled
+    case sleep
 }
 
 struct FeedbackEvent: Equatable {
@@ -196,6 +198,7 @@ final class ShutterEngine {
 
     var onFeedback: ((FeedbackEvent) -> Void)?
     var onStateChange: (() -> Void)?
+    var repeatStopReason: (() -> StopReason?)?
 
     init(
         mode: DriveMode = .single,
@@ -267,7 +270,7 @@ final class ShutterEngine {
             if stage >= 2 {
                 stage = 1
             }
-        case .release, .hide, .deactivation, .modeChange:
+        case .release, .hide, .deactivation, .modeChange, .disabled, .sleep:
             cycle.reset()
             stage = 0
         }
@@ -294,6 +297,10 @@ final class ShutterEngine {
 
     private func handleRepeatTick(generation: UInt64) {
         guard generation == repeatGeneration, repeatHandle != nil else { return }
+        if let reason = repeatStopReason?() {
+            stop(reason: reason)
+            return
+        }
         guard let cue = cycle.fireScheduledRepeat() else {
             cancelRepeating()
             onStateChange?()
@@ -313,5 +320,141 @@ final class ShutterEngine {
             }
             onFeedback?(FeedbackEvent(cue: cue, shouldPerformHaptic: hapticsEnabled))
         }
+    }
+}
+
+enum BackgroundEvent: Equatable {
+    case pressure(stage: Int, endedOrCancelled: Bool)
+    case leftMouseDown(supportsPressure: Bool)
+    case leftMouseUp
+}
+
+final class BackgroundShutterRouter {
+    typealias MonitorInstaller = (@escaping (BackgroundEvent) -> Void) -> (() -> Void)?
+
+    private enum PressState {
+        case idle
+        case active(sawMouseDown: Bool)
+    }
+
+    private let engine: ShutterEngine
+    private let isForegroundActive: () -> Bool
+    private let isPrimaryButtonPressed: () -> Bool
+    private let installMonitor: MonitorInstaller
+
+    private var removeMonitor: (() -> Void)?
+    private var monitorGeneration: UInt64 = 0
+    private var pressState: PressState = .idle
+
+    var isEnabled: Bool { removeMonitor != nil }
+
+    var isPressActive: Bool {
+        if case .idle = pressState { return false }
+        return true
+    }
+
+    init(
+        engine: ShutterEngine,
+        isForegroundActive: @escaping () -> Bool,
+        isPrimaryButtonPressed: @escaping () -> Bool,
+        installMonitor: @escaping MonitorInstaller
+    ) {
+        self.engine = engine
+        self.isForegroundActive = isForegroundActive
+        self.isPrimaryButtonPressed = isPrimaryButtonPressed
+        self.installMonitor = installMonitor
+
+        engine.repeatStopReason = { [weak self] in
+            self?.backgroundRepeatStopReason()
+        }
+    }
+
+    deinit {
+        shutdown()
+    }
+
+    @discardableResult
+    func setEnabled(_ enabled: Bool) -> Bool {
+        guard enabled != isEnabled else { return isEnabled }
+
+        monitorGeneration &+= 1
+        if enabled {
+            let expectedGeneration = monitorGeneration
+            guard let remover = installMonitor({ [weak self] event in
+                guard let self = self, self.isEnabled, self.monitorGeneration == expectedGeneration else { return }
+                self.handle(event)
+            }) else {
+                return false
+            }
+            removeMonitor = remover
+            return true
+        }
+
+        let remover = removeMonitor
+        removeMonitor = nil
+        remover?()
+        stopActivePress(reason: .disabled)
+        return false
+    }
+
+    func shutdown() {
+        setEnabled(false)
+        engine.repeatStopReason = nil
+    }
+
+    func stopActivePress(reason: StopReason) {
+        guard isPressActive else { return }
+        pressState = .idle
+        engine.stop(reason: reason)
+    }
+
+    private func handle(_ event: BackgroundEvent) {
+        guard isEnabled else { return }
+        guard !isForegroundActive() else {
+            stopActivePress(reason: .deactivation)
+            return
+        }
+
+        switch event {
+        case let .pressure(stage, endedOrCancelled):
+            if endedOrCancelled || stage <= 0 {
+                stopActivePress(reason: .release)
+                return
+            }
+            if case .idle = pressState {
+                pressState = .active(sawMouseDown: false)
+            }
+            engine.receive(stage: stage)
+
+        case let .leftMouseDown(supportsPressure):
+            // A deep press can reach stage two before its first mouse-down arrives.
+            if case .active(sawMouseDown: true) = pressState {
+                stopActivePress(reason: .release)
+            }
+            guard supportsPressure else { return }
+            let needsFocus = !isPressActive
+            pressState = .active(sawMouseDown: true)
+            if needsFocus { engine.receive(stage: 1) }
+
+        case .leftMouseUp:
+            stopActivePress(reason: .release)
+        }
+    }
+
+    private func backgroundRepeatStopReason() -> StopReason? {
+        guard isPressActive else { return nil }
+        if !isEnabled {
+            pressState = .idle
+            return .disabled
+        }
+        if isForegroundActive() {
+            pressState = .idle
+            return .deactivation
+        }
+        if !isPrimaryButtonPressed() {
+            pressState = .idle
+            return .release
+        }
+        return nil
     }
 }

@@ -133,8 +133,10 @@ final class HapticPerformer {
 
 final class ShutterView: NSView {
     var onFeedback: ((FeedbackEvent) -> Void)?
+    var onBeforeForegroundPress: (() -> Void)?
 
-    private let engine = ShutterEngine()
+    private let engine: ShutterEngine
+    private var isForegroundPressActive = false
     private var flashActive = false
     private var flashResetWorkItem: DispatchWorkItem?
 
@@ -150,19 +152,24 @@ final class ShutterView: NSView {
         set { engine.hapticsEnabled = newValue }
     }
 
-    override init(frame: NSRect) {
+    init(frame: NSRect, engine: ShutterEngine = ShutterEngine()) {
+        self.engine = engine
         super.init(frame: frame)
         pressureConfiguration = NSPressureConfiguration(pressureBehavior: .primaryDeepDrag)
 
         engine.onFeedback = { [weak self] event in
             guard let self = self else { return }
-            if event.cue == .shutter {
+            if event.cue == .shutter,
+               let window = self.window, window.isVisible, !window.isMiniaturized {
                 self.triggerShutterFlash()
             }
             self.onFeedback?(event)
         }
         engine.onStateChange = { [weak self] in
-            self?.needsDisplay = true
+            guard let self = self else { return }
+            if let window = self.window, window.isVisible, !window.isMiniaturized {
+                self.needsDisplay = true
+            }
         }
     }
 
@@ -172,7 +179,7 @@ final class ShutterView: NSView {
 
     deinit {
         cancelFlash()
-        engine.stop(reason: .hide)
+        stopPress(reason: .hide)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -206,11 +213,20 @@ final class ShutterView: NSView {
             stopPress(reason: .release)
             return
         }
-        engine.receive(stage: event.stage)
+        let stage = max(0, event.stage)
+        guard stage > 0 else {
+            stopPress(reason: .release)
+            return
+        }
+        onBeforeForegroundPress?()
+        isForegroundPressActive = true
+        engine.receive(stage: stage)
     }
 
     func stopPress(reason: StopReason) {
         cancelFlash()
+        guard isForegroundPressActive else { return }
+        isForegroundPressActive = false
         engine.stop(reason: reason)
     }
 
@@ -361,17 +377,30 @@ final class ShutterView: NSView {
 
 final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var window: NSWindow!
-    private var bank: SoundBank!
+    private var bank: SoundBank?
     private let haptics = HapticPerformer()
-    private let pad = ShutterView(frame: NSRect(x: 0, y: 98, width: 480, height: 280))
+    private let engine = ShutterEngine()
+    private let pad: ShutterView
+    private var background: BackgroundShutterRouter?
+    private var workspaceObservers: [NSObjectProtocol] = []
 
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu!
     private var showMenuItem: NSMenuItem!
     private var hideMenuItem: NSMenuItem!
+    private var backgroundMenuItem: NSMenuItem!
 
     private var modeSelector: NSSegmentedControl!
     private var hapticToggle: NSButton!
+
+    override init() {
+        self.pad = ShutterView(frame: NSRect(x: 0, y: 98, width: 480, height: 280), engine: engine)
+        super.init()
+    }
+
+    deinit {
+        cleanupForTermination()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -382,10 +411,100 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             return
         }
 
+        setupBackgroundShutter()
+        setupWorkspaceObservers()
         setupMainMenu()
         setupStatusBar()
         setupWindow()
         showWindow(nil)
+    }
+
+    private var isViewfinderVisible: Bool {
+        guard let window = window else { return false }
+        return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+    }
+
+    private var isForegroundViewfinderActive: Bool {
+        guard let window = window else { return false }
+        return NSApp.isActive && window.isVisible && !window.isMiniaturized && window.isKeyWindow
+    }
+
+    private func setupBackgroundShutter() {
+        background = BackgroundShutterRouter(
+            engine: engine,
+            isForegroundActive: { [weak self] in
+                self?.isForegroundViewfinderActive ?? false
+            },
+            isPrimaryButtonPressed: {
+                (NSEvent.pressedMouseButtons & 1) != 0
+            },
+            installMonitor: { emit in
+                let mask: NSEvent.EventTypeMask = [.pressure, .leftMouseDown, .leftMouseUp]
+                guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { event in
+                    switch event.type {
+                    case .pressure:
+                        let ended = event.phase == .ended || event.phase == .cancelled
+                        emit(.pressure(stage: event.stage, endedOrCancelled: ended))
+                    case .leftMouseDown:
+                        emit(.leftMouseDown(supportsPressure: event.associatedEventsMask.contains(.pressure)))
+                    case .leftMouseUp:
+                        emit(.leftMouseUp)
+                    default:
+                        break
+                    }
+                }) else {
+                    return nil
+                }
+                return {
+                    NSEvent.removeMonitor(monitor)
+                }
+            }
+        )
+        pad.onBeforeForegroundPress = { [weak self] in
+            self?.background?.stopActivePress(reason: .deactivation)
+        }
+    }
+
+    private func setupWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        workspaceObservers = [
+            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.pad.stopPress(reason: .sleep)
+                self?.background?.stopActivePress(reason: .sleep)
+                self?.bank?.suspend()
+            },
+            center.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.pad.stopPress(reason: .sleep)
+                self?.background?.stopActivePress(reason: .sleep)
+            },
+            center.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.pad.stopPress(reason: .deactivation)
+                self?.background?.stopActivePress(reason: .deactivation)
+            },
+            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self = self else { return }
+                self.syncAudioState(viewfinderVisible: self.isViewfinderVisible)
+            }
+        ]
+    }
+
+    private func syncAudioState(viewfinderVisible: Bool) {
+        if viewfinderVisible || (background?.isEnabled ?? false) {
+            bank?.prepare()
+        } else {
+            bank?.suspend()
+        }
+    }
+
+    private func cleanupForTermination() {
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in workspaceObservers {
+            center.removeObserver(observer)
+        }
+        workspaceObservers.removeAll()
+        background?.shutdown()
+        pad.stopPress(reason: .hide)
+        bank?.suspend()
     }
 
     private func setupMainMenu() {
@@ -435,6 +554,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
         menu.addItem(NSMenuItem.separator())
 
+        let bgItem = NSMenuItem(title: "背景快門（其他 App）", action: #selector(toggleBackgroundShutter(_:)), keyEquivalent: "")
+        bgItem.target = self
+        bgItem.state = .off
+        bgItem.isEnabled = true
+        menu.addItem(bgItem)
+        backgroundMenuItem = bgItem
+
+        menu.addItem(NSMenuItem.separator())
+
         let quitItem = NSMenuItem(title: "結束 ShutterPad", action: #selector(quitApp(_:)), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -457,7 +585,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
         pad.onFeedback = { [weak self] event in
             guard let self = self else { return }
-            self.bank.play(event.cue)
+            self.bank?.play(event.cue)
             if event.shouldPerformHaptic {
                 self.haptics.perform(event.cue)
             }
@@ -502,7 +630,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         window.contentView?.addSubview(volumeLabel)
 
         let slider = NSSlider(
-            value: Double(bank.volume),
+            value: Double(bank?.volume ?? 0.52),
             minValue: 0,
             maxValue: 1,
             target: self,
@@ -515,23 +643,34 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     @objc private func showWindow(_ sender: Any?) {
-        bank.prepare()
+        background?.stopActivePress(reason: .deactivation)
+        syncAudioState(viewfinderVisible: true)
         if window.isMiniaturized {
             window.deminiaturize(nil)
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        pad.needsDisplay = true
     }
 
     @objc private func hideWindow(_ sender: Any?) {
         pad.stopPress(reason: .hide)
         window.orderOut(nil)
-        bank.suspend()
+        syncAudioState(viewfinderVisible: false)
+    }
+
+    @objc private func toggleBackgroundShutter(_ sender: Any?) {
+        guard let background = background else { return }
+        let target = !background.isEnabled
+        let enabled = background.setEnabled(target)
+        if target && !enabled {
+            NSSound.beep()
+        }
+        backgroundMenuItem.state = enabled ? .on : .off
+        syncAudioState(viewfinderVisible: isViewfinderVisible)
     }
 
     @objc private func quitApp(_ sender: Any?) {
-        pad.stopPress(reason: .hide)
-        bank.suspend()
         NSApp.terminate(nil)
     }
 
@@ -539,6 +678,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         let modes = DriveMode.allCases
         let index = sender.selectedSegment
         guard index >= 0 && index < modes.count else { return }
+        background?.stopActivePress(reason: .modeChange)
         pad.driveMode = modes[index]
     }
 
@@ -547,18 +687,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     @objc private func preview(_ sender: NSButton) {
-        bank.play(sender.tag == 0 ? .focus : .shutter)
+        bank?.play(sender.tag == 0 ? .focus : .shutter)
     }
 
     @objc private func volumeChanged(_ sender: NSSlider) {
-        bank.volume = sender.floatValue
+        bank?.volume = sender.floatValue
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         pad.stopPress(reason: .deactivation)
+        background?.stopActivePress(reason: .deactivation)
         let isVisibleOnScreen = window.isVisible && !window.isMiniaturized
         showMenuItem.isEnabled = !(isVisibleOnScreen && NSApp.isActive)
         hideMenuItem.isEnabled = window.isVisible || window.isMiniaturized
+        backgroundMenuItem.state = (background?.isEnabled ?? false) ? .on : .off
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -568,15 +710,25 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     func windowWillMiniaturize(_ notification: Notification) {
         pad.stopPress(reason: .hide)
-        bank.suspend()
+        syncAudioState(viewfinderVisible: false)
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        bank.prepare()
+        syncAudioState(viewfinderVisible: window.isVisible && !NSApp.isHidden)
+        pad.needsDisplay = true
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        background?.stopActivePress(reason: .deactivation)
+        pad.needsDisplay = true
     }
 
     func windowDidResignKey(_ notification: Notification) {
         pad.stopPress(reason: .deactivation)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        background?.stopActivePress(reason: .deactivation)
     }
 
     func applicationWillResignActive(_ notification: Notification) {
@@ -585,18 +737,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     func applicationWillHide(_ notification: Notification) {
         pad.stopPress(reason: .hide)
-        bank.suspend()
+        syncAudioState(viewfinderVisible: false)
     }
 
     func applicationDidUnhide(_ notification: Notification) {
-        if window.isVisible && !window.isMiniaturized {
-            bank.prepare()
-        }
+        syncAudioState(viewfinderVisible: window.isVisible && !window.isMiniaturized)
+        pad.needsDisplay = true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        pad.stopPress(reason: .hide)
-        bank.suspend()
+        cleanupForTermination()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
