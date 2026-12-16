@@ -2,9 +2,13 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "ShutterPad \u00b7 Force Touch input",
+    "title": "ShutterPad · Foreground and background shutter",
     "output": "docs/architecture/shutterpad.html",
-    "quality_profile": "showcase"
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/shawn-t516/ShutterPad.git",
+      "revision": "a255eec8c43c9e4a08cb1529f528a3c23c130cd8"
+    }
   },
   "layout": {
     "mode": "auto"
@@ -14,43 +18,158 @@
       "id": "trackpad",
       "type": "external",
       "label": "Force Touch",
-      "sublabel": "MacBook trackpad"
+      "sublabel": "Pressure stages",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 153,
+          "end_line": 159
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 203,
+          "end_line": 223
+        }
+      ]
     },
     {
       "id": "view",
       "type": "frontend",
       "label": "ShutterView",
-      "sublabel": "AppKit viewfinder"
+      "sublabel": "Active viewfinder",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 153,
+          "end_line": 168
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 203,
+          "end_line": 230
+        }
+      ]
+    },
+    {
+      "id": "global",
+      "type": "frontend",
+      "label": "Background shutter",
+      "sublabel": "Other apps · opt-in",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 427,
+          "end_line": 465
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 662,
+          "end_line": 670
+        },
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 376,
+          "end_line": 458
+        }
+      ]
     },
     {
       "id": "engine",
       "type": "backend",
       "label": "ShutterEngine",
-      "sublabel": "6 fps scheduler"
+      "sublabel": "Shared mode and timer",
+      "sources": [
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 189,
+          "end_line": 204
+        },
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 232,
+          "end_line": 258
+        },
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 283,
+          "end_line": 323
+        }
+      ]
     },
     {
       "id": "cycle",
       "type": "backend",
       "label": "PressCycle",
-      "sublabel": "Focus and shutter"
+      "sublabel": "Focus and shutter",
+      "sources": [
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 66,
+          "end_line": 138
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "type": "backend",
+      "label": "Feedback handler",
+      "sublabel": "View and controller",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 160,
+          "end_line": 168
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 586,
+          "end_line": 593
+        }
+      ]
     },
     {
       "id": "audio",
       "type": "backend",
       "label": "SoundBank",
-      "sublabel": "AVAudioEngine"
+      "sublabel": "AVAudioEngine",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 19,
+          "end_line": 48
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 82,
+          "end_line": 98
+        }
+      ]
     },
     {
       "id": "wav",
       "type": "database",
       "label": "Bundled audio",
-      "sublabel": "Two synthetic WAV files"
+      "sublabel": "Two synthetic WAV files",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 19,
+          "end_line": 36
+        }
+      ]
     },
     {
       "id": "haptic",
       "type": "frontend",
       "label": "HapticPerformer",
-      "sublabel": "AppKit feedback"
+      "sublabel": "AppKit feedback",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 127,
+          "end_line": 132
+        }
+      ]
     }
   ],
   "connections": [
@@ -58,7 +177,7 @@
       "id": "input",
       "from": "trackpad",
       "to": "view",
-      "label": "pressure",
+      "label": "in view",
       "variant": "emphasis"
     },
     {
@@ -69,7 +188,7 @@
     },
     {
       "id": "play",
-      "from": "engine",
+      "from": "feedback",
       "to": "audio",
       "label": "play cue"
     },
@@ -83,31 +202,49 @@
       "id": "check",
       "from": "engine",
       "to": "cycle",
-      "label": "shot limit"
+      "label": "press rules"
     },
     {
       "id": "touch",
-      "from": "engine",
+      "from": "feedback",
       "to": "haptic",
       "label": "if enabled"
+    },
+    {
+      "id": "other",
+      "from": "trackpad",
+      "to": "global",
+      "label": "when enabled"
+    },
+    {
+      "id": "route",
+      "from": "global",
+      "to": "engine",
+      "label": "stage or release"
+    },
+    {
+      "id": "cue",
+      "from": "engine",
+      "to": "feedback",
+      "label": "cue"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Local interaction",
+      "title": "Foreground",
       "items": [
-        "Stage one focuses. Stage two fires.",
-        "Releasing the trackpad resets the press.",
-        "Easing pressure stops the burst. Three-shot mode caps each press at three frames."
+        "The viewfinder accepts pressure only while active.",
+        "Stage one focuses. Stage two fires. Switching apps ends the current burst."
       ]
     },
     {
       "dot": "emerald",
-      "title": "Playback",
+      "title": "Background · off at launch",
       "items": [
-        "Focus and shutter cues use bundled samples.",
-        "Focus requests alignment feedback. Each shot requests level change feedback."
+        "The menu switch installs a passive event monitor for other apps.",
+        "A pressure-capable click can focus. A shutter requires stage two.",
+        "Turning the switch off removes the monitor and stops the background burst."
       ]
     }
   ]

@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/shutterpad.svg" width="96" alt="ShutterPad 對焦環"></p>
 <h1 align="center">ShutterPad</h1>
 <p align="center"><strong>讓 MacBook 觸控板變成兩段式相機快門。</strong></p>
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip">下載 0.2.2 測試版</a> · <a href="#安裝測試版">Homebrew</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.3/ShutterPad.zip">下載 0.2.3 測試版</a> · <a href="#安裝測試版">Homebrew</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/images/viewfinder.png" width="480" alt="模擬第一段按壓，取景框已變綠，快門計數仍為零"></p>
 
@@ -9,7 +9,7 @@
 
 上圖以模擬壓力呈現 App 合焦時的畫面。音效靈感來自 Sony α7 IV，使用原型附帶的合成音效，無 Sony 原廠錄音或官方關聯。
 
-只在取景區處理按壓。沒有相機存取、拍照、存圖或全域輸入監聽。
+預設只在取景區處理按壓。ShutterPad 不會存取相機、拍照或存圖。
 
 ## 三種拍攝模式
 
@@ -25,11 +25,19 @@
 
 完全放開再開始下一次按壓。試著在連拍時切換到其他 App，應立即停止。觸覺由 macOS 控制，實際強度與節奏取決於硬體及系統設定。
 
+## 在其他 App 使用背景快門
+
+從選單列的光圈圖示勾選「**背景快門（其他 App）**」，切換到其他 App 後重新按壓。即使隱藏取景框，仍會沿用原本的拍攝模式、音量與觸覺設定。取消勾選就會停止監聽，每次啟動時預設關閉。
+
+建議先在空白處試按，因為原本 App 的點擊及用力長按功能仍會生效。若 macOS 只回報支援壓力的點擊，沒有送出第二段壓力事件，可能只聽到對焦音。
+
+啟用期間，ShutterPad 會接收其他 App 的壓力與主按鍵事件，不讀取鍵盤、記錄游標位置或儲存輸入事件。
+
 ## 安裝測試版
 
 需要 macOS 13 或更新版本、Apple Silicon 或 Intel Mac，以及支援 Force Touch 的內建觸控板或 Magic Trackpad。請在系統設定的「觸控式軌跡板」開啟「用力長按和觸覺回饋」。
 
-[下載 ShutterPad 0.2.2](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
+[下載 ShutterPad 0.2.3](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.3/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
 
 ```sh
 brew tap shawn-t516/shutterpad https://github.com/shawn-t516/ShutterPad.git

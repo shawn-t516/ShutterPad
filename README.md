@@ -2,7 +2,7 @@
 <h1 align="center">ShutterPad</h1>
 <p align="center"><strong>Turn your MacBook trackpad into a two-stage camera shutter.</strong></p>
 <p align="center">
-  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip">Download 0.2.2 beta</a> ·
+  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.3/ShutterPad.zip">Download 0.2.3 beta</a> ·
   <a href="#install">Homebrew</a> ·
   <a href="README.zh-TW.md">繁體中文</a>
 </p>
@@ -23,9 +23,15 @@ ShutterPad lives in your Mac menu bar. Open the viewfinder from the aperture ico
 
 ![Three-shot example. The first pressure stage locks focus. Holding the second stage triggers three shots. Releasing resets the shutter.](docs/images/pressure.svg)
 
-Place the pointer inside the viewfinder before pressing. Release fully to start a new shot. Switching apps stops a burst. The interface is currently in Traditional Chinese. The preview above shows the app rendered with simulated pressure.
+Place the pointer inside the viewfinder before pressing. Release fully to start a new shot. Switching apps stops the current burst. The interface is currently in Traditional Chinese. The preview above shows the app rendered with simulated pressure.
 
-**Private by design.** The counter tracks simulated shots. ShutterPad never accesses your camera, saves photos, or monitors clicks in other apps. The synthesized sounds are inspired by the Sony α7 IV. ShutterPad is independent of Sony.
+### Use the shutter in other apps
+
+Choose **背景快門（其他 App）** from the menu bar aperture icon. The switch starts off each time you launch ShutterPad. Turn it on, switch to another app, and press again. You can hide the viewfinder. The same shooting mode, volume and haptics settings apply. Choose the item again to stop listening.
+
+Try a blank area first. The foreground app still handles your click or Force Click. If macOS reports a pressure-capable click without a second pressure stage, you may hear only the focus beep. Haptic feedback depends on the trackpad and system settings.
+
+**Privacy.** With background shutter on, ShutterPad observes pressure and primary button events from other apps. It does not read keystrokes, record pointer positions, or save input events. It never accesses your camera or saves photos. The synthesized sounds are inspired by the Sony α7 IV. ShutterPad is independent of Sony.
 
 ## Install
 
@@ -45,7 +51,7 @@ Run the tap command once. The cask lives in this repository. If you installed fr
 
 ### Direct download
 
-[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.2/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.2) for the SHA-256 checksum.
+[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.3/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.3) for the SHA-256 checksum.
 
 ### Build locally
 
