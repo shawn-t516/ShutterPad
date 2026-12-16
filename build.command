@@ -10,7 +10,7 @@ mkdir -p build
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/ShutterPad.app"
-/usr/bin/xcrun swiftc -swift-version 5 Sources/PressCycle.swift Tests/main.swift -o build/PressCycleTests
+/usr/bin/xcrun swiftc -swift-version 5 Sources/PressCycle.swift Sources/FocusGrid.swift Tests/main.swift -o build/PressCycleTests
 ./build/PressCycleTests
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -X Info.plist "$app/Contents/"

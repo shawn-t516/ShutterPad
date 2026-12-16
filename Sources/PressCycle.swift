@@ -345,6 +345,7 @@ final class BackgroundShutterRouter {
     private var removeMonitor: (() -> Void)?
     private var monitorGeneration: UInt64 = 0
     private var pressState: PressState = .idle
+    private(set) var lastPressureStage: Int?
 
     var isEnabled: Bool { removeMonitor != nil }
 
@@ -392,6 +393,7 @@ final class BackgroundShutterRouter {
 
         let remover = removeMonitor
         removeMonitor = nil
+        lastPressureStage = nil
         remover?()
         stopActivePress(reason: .disabled)
         return false
@@ -421,9 +423,12 @@ final class BackgroundShutterRouter {
                 stopActivePress(reason: .release)
                 return
             }
+            guard stage == 1 || stage == 2 else { return }
             if case .idle = pressState {
                 pressState = .active(sawMouseDown: false)
+                lastPressureStage = nil
             }
+            lastPressureStage = max(lastPressureStage ?? 0, stage)
             engine.receive(stage: stage)
 
         case let .leftMouseDown(supportsPressure):
@@ -434,7 +439,10 @@ final class BackgroundShutterRouter {
             guard supportsPressure else { return }
             let needsFocus = !isPressActive
             pressState = .active(sawMouseDown: true)
-            if needsFocus { engine.receive(stage: 1) }
+            if needsFocus {
+                lastPressureStage = 0
+                engine.receive(stage: 1)
+            }
 
         case .leftMouseUp:
             stopActivePress(reason: .release)

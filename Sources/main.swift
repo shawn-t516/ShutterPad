@@ -132,6 +132,7 @@ final class HapticPerformer {
 }
 
 final class ShutterView: NSView {
+    let focusOverlay = FocusOverlay()
     var onFeedback: ((FeedbackEvent) -> Void)?
     var onBeforeForegroundPress: (() -> Void)?
 
@@ -167,6 +168,11 @@ final class ShutterView: NSView {
         }
         engine.onStateChange = { [weak self] in
             guard let self = self else { return }
+            if self.engine.stage == 1 && !self.engine.cycle.fired {
+                self.focusOverlay.start(in: self.isForegroundPressActive ? self : nil)
+            } else {
+                self.focusOverlay.stop()
+            }
             if let window = self.window, window.isVisible, !window.isMiniaturized {
                 self.needsDisplay = true
             }
@@ -213,7 +219,8 @@ final class ShutterView: NSView {
             stopPress(reason: .release)
             return
         }
-        let stage = max(0, event.stage)
+        let stage = event.stage
+        guard stage <= 2 else { return }
         guard stage > 0 else {
             stopPress(reason: .release)
             return
@@ -345,21 +352,23 @@ final class ShutterView: NSView {
         }
 
         tint.setStroke()
-        let r: CGFloat = cycle.focused ? 33 : 41
-        for dx: CGFloat in [-1, 1] {
-            for dy: CGFloat in [-1, 1] {
-                let corner = NSBezierPath()
-                corner.lineWidth = 2.5
-                corner.move(to: NSPoint(x: x + dx * (r - 13), y: y + dy * r))
-                corner.line(to: NSPoint(x: x + dx * r, y: y + dy * r))
-                corner.line(to: NSPoint(x: x + dx * r, y: y + dy * (r - 13)))
-                corner.stroke()
+        if !cycle.focused || cycle.fired {
+            let r: CGFloat = cycle.focused ? 33 : 41
+            for dx: CGFloat in [-1, 1] {
+                for dy: CGFloat in [-1, 1] {
+                    let corner = NSBezierPath()
+                    corner.lineWidth = 2.5
+                    corner.move(to: NSPoint(x: x + dx * (r - 13), y: y + dy * r))
+                    corner.line(to: NSPoint(x: x + dx * r, y: y + dy * r))
+                    corner.line(to: NSPoint(x: x + dx * r, y: y + dy * (r - 13)))
+                    corner.stroke()
+                }
             }
-        }
 
-        tint.setFill()
-        let dotRadius: CGFloat = flashActive ? 5.5 : 4.0
-        NSBezierPath(ovalIn: NSRect(x: x - dotRadius, y: y - dotRadius, width: dotRadius * 2, height: dotRadius * 2)).fill()
+            tint.setFill()
+            let dotRadius: CGFloat = flashActive ? 5.5 : 4.0
+            NSBezierPath(ovalIn: NSRect(x: x - dotRadius, y: y - dotRadius, width: dotRadius * 2, height: dotRadius * 2)).fill()
+        }
 
         let hudY = bounds.height - 30
         let leftHud = "AF-S · \(engine.mode.hudLabel)"
@@ -389,6 +398,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private var showMenuItem: NSMenuItem!
     private var hideMenuItem: NSMenuItem!
     private var backgroundMenuItem: NSMenuItem!
+    private let pressureStatus = NSMenuItem()
+    private let pixelItem = NSMenuItem(title: "跨 App 像素對焦", action: #selector(togglePixels(_:)), keyEquivalent: "")
 
     private var modeSelector: NSSegmentedControl!
     private var hapticToggle: NSButton!
@@ -560,6 +571,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         bgItem.isEnabled = true
         menu.addItem(bgItem)
         backgroundMenuItem = bgItem
+        pressureStatus.isEnabled = false
+        menu.addItem(pressureStatus)
+        pixelItem.target = self
+        pixelItem.toolTip = "需螢幕錄製權限。只在對焦時分析游標附近的明暗，不儲存影像。"
+        menu.addItem(pixelItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -659,7 +675,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         syncAudioState(viewfinderVisible: false)
     }
 
-    @objc private func toggleBackgroundShutter(_ sender: Any?) {
+    @MainActor @objc private func toggleBackgroundShutter(_ sender: Any?) {
         guard let background = background else { return }
         let target = !background.isEnabled
         let enabled = background.setEnabled(target)
@@ -667,7 +683,20 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             NSSound.beep()
         }
         backgroundMenuItem.state = enabled ? .on : .off
+        if !enabled { pad.focusOverlay.sampleOtherApps = false }
         syncAudioState(viewfinderVisible: isViewfinderVisible)
+    }
+
+    @MainActor @objc private func togglePixels(_ sender: NSMenuItem) {
+        guard background?.isEnabled == true else { return }
+        let enable = !pad.focusOverlay.sampleOtherApps
+        pad.focusOverlay.sampleOtherApps = enable && (CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess())
+        if enable && !pad.focusOverlay.sampleOtherApps {
+            let alert = NSAlert()
+            alert.messageText = "跨 App 像素對焦尚未開啟"
+            alert.informativeText = "請在「系統設定 → 隱私權與安全性 → 螢幕錄製」允許 ShutterPad，再重新開啟 App 並勾選此功能。未授權時仍會顯示單一綠框。"
+            alert.runModal()
+        }
     }
 
     @objc private func quitApp(_ sender: Any?) {
@@ -694,13 +723,28 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         bank?.volume = sender.floatValue
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
+    @MainActor func menuWillOpen(_ menu: NSMenu) {
         pad.stopPress(reason: .deactivation)
         background?.stopActivePress(reason: .deactivation)
         let isVisibleOnScreen = window.isVisible && !window.isMiniaturized
         showMenuItem.isEnabled = !(isVisibleOnScreen && NSApp.isActive)
         hideMenuItem.isEnabled = window.isVisible || window.isMiniaturized
         backgroundMenuItem.state = (background?.isEnabled ?? false) ? .on : .off
+        let enabled = backgroundMenuItem.state == .on
+        pressureStatus.isHidden = !enabled
+        switch background?.lastPressureStage {
+        case 2: pressureStatus.title = "上次背景按壓　第二段 · 快門"
+        case 1: pressureStatus.title = "上次背景按壓　第一段 · 對焦"
+        case 0: pressureStatus.title = "上次背景按壓　僅收到點擊"
+        default: pressureStatus.title = "等待背景按壓"
+        }
+        if #available(macOS 14, *) {
+            pixelItem.isEnabled = enabled
+            pixelItem.state = pad.focusOverlay.sampleOtherApps ? .on : .off
+        } else {
+            pixelItem.title = "跨 App 像素對焦需 macOS 14 以上"
+            pixelItem.isEnabled = false
+        }
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -687,4 +687,87 @@ test("Disable and system sleep cancel background burst and reject stale ticks") 
     expect(h.engine.totalShotCount == 2, "Stale tick after sleep is ignored")
 }
 
-print("PressCycle & ShutterEngine tests passed (\(passedTests) suites).")
+test("Background clicks and first-stage pressure never substitute for real stage two") {
+    let h = BackgroundHarness(mode: .continuous)
+    h.emit(.leftMouseDown(supportsPressure: true))
+    expect(h.router.lastPressureStage == 0, "A capable click reports no pressure stage")
+    h.emit(.leftMouseUp)
+    h.emit(.pressure(stage: 1, endedOrCancelled: false))
+    h.emit(.pressure(stage: 3, endedOrCancelled: false))
+    h.emit(.pressure(stage: 0, endedOrCancelled: true))
+    expect(h.router.lastPressureStage == 1, "Keep last true stage after release")
+    expect(h.engine.totalShotCount == 0 && h.scheduler.handles.isEmpty, "No timer or shot without stage two")
+    h.emit(.pressure(stage: 2, endedOrCancelled: false))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false))
+    h.emit(.leftMouseUp)
+    expect(h.router.lastPressureStage == 2 && h.engine.totalShotCount == 1, "Keep peak stage despite easing")
+    h.router.setEnabled(false)
+    expect(h.router.lastPressureStage == nil, "Turning off clears pressure status")
+}
+
+// MARK: - FocusGrid tests
+
+test("FocusGrid returns empty on invalid or flat inputs") {
+    expect(FocusGrid.cells(luma: [], width: 0, height: 0).isEmpty, "Empty buffer returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 88 * 56), width: -88, height: 56).isEmpty, "Negative width returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 100), width: Int.max, height: 2).isEmpty, "Overflowing dimensions return empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 70), width: 10, height: 7).isEmpty, "Width < 11 returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 128, count: 88 * 56 - 1), width: 88, height: 56).isEmpty, "Truncated buffer returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 0, count: 88 * 56), width: 88, height: 56).isEmpty, "Flat black returns empty")
+    expect(FocusGrid.cells(luma: [UInt8](repeating: 200, count: 132 * 84), width: 132, height: 84).isEmpty, "Flat gray 132x84 returns empty")
+
+    var ramp = [UInt8](repeating: 0, count: 88 * 56)
+    for y in 0..<56 {
+        for x in 0..<88 { ramp[y * 88 + x] = UInt8(x) }
+    }
+    expect(FocusGrid.cells(luma: ramp, width: 88, height: 56).isEmpty, "Smooth subtle ramp returns empty")
+}
+
+test("FocusGrid preserves top-left row-major orientation, shifts with position, and biases modestly toward center") {
+    func box(_ w: Int, _ h: Int, xs: Range<Int>, ys: Range<Int>, value: UInt8 = 240) -> [UInt8] {
+        var img = [UInt8](repeating: 16, count: w * h)
+        for y in ys { for x in xs { img[y * w + x] = value } }
+        return img
+    }
+
+    // Top-left box in 88x56 (inside cell 0: x 2..<6, y 2..<6).
+    let topLeft = FocusGrid.cells(luma: box(88, 56, xs: 2..<6, ys: 2..<6), width: 88, height: 56)
+    expect(topLeft == [0], "Top-left feature must map to cell 0, got \(topLeft)")
+
+    // Bottom-right box in 132x84 (inside cell 76: x 122..<130, y 74..<82).
+    let bottomRight = FocusGrid.cells(luma: box(132, 84, xs: 122..<130, ys: 74..<82), width: 132, height: 84)
+    expect(bottomRight == [76], "Bottom-right feature must map to cell 76, got \(bottomRight)")
+
+    // Position shift: left bar (col 2) vs right bar (col 8).
+    let leftCells = FocusGrid.cells(luma: box(88, 56, xs: 18..<22, ys: 16..<40), width: 88, height: 56)
+    let rightCells = FocusGrid.cells(luma: box(88, 56, xs: 66..<70, ys: 16..<40), width: 88, height: 56)
+    expect(!leftCells.isEmpty && leftCells.allSatisfy { $0 % 11 == 2 }, "Left bar selects col 2 cells, got \(leftCells)")
+    expect(!rightCells.isEmpty && rightCells.allSatisfy { $0 % 11 == 8 }, "Right bar selects col 8 cells, got \(rightCells)")
+    expect(leftCells == FocusGrid.cells(luma: box(88, 56, xs: 18..<22, ys: 16..<40), width: 88, height: 56), "Selection must be deterministic")
+
+    // Equal contrast near center (cell 37) vs corner (cell 0): center bias ranks 37 first.
+    var dual = box(88, 56, xs: 2..<6, ys: 2..<6)
+    for y in 26..<30 { for x in 34..<38 { dual[y * 88 + x] = 240 } }
+    let dualCells = FocusGrid.cells(luma: dual, width: 88, height: 56)
+    expect(dualCells.first == 37 && dualCells.contains(0), "Center bias should rank cell 37 ahead of corner cell 0, got \(dualCells)")
+}
+
+test("FocusGrid caps at 8 unique cells and never selects center cell 38") {
+    for (w, h) in [(88, 56), (132, 84)] {
+        var checker = [UInt8](repeating: 0, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w { checker[y * w + x] = ((x + y) & 1 == 0) ? 255 : 0 }
+        }
+        let cells = FocusGrid.cells(luma: checker, width: w, height: h)
+        expect(cells.count == 8, "Busy contrast image must cap at 8 cells, got \(cells.count)")
+        expect(Set(cells).count == cells.count, "Returned cells must be unique")
+        expect(cells.allSatisfy { $0 >= 0 && $0 < 77 && $0 != 38 }, "All cells must be in 0..<77 and avoid center 38")
+    }
+
+    // Bright patch strictly centered on cell 38 (x 41..<47, y 25..<31 in 88x56) must still exclude 38.
+    var centerOnly = [UInt8](repeating: 16, count: 88 * 56)
+    for y in 25..<31 { for x in 41..<47 { centerOnly[y * 88 + x] = 240 } }
+    expect(!FocusGrid.cells(luma: centerOnly, width: 88, height: 56).contains(38), "Center cell 38 must never be selected")
+}
+
+print("ShutterPad tests passed (\(passedTests) suites).")
