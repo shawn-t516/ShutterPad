@@ -110,7 +110,7 @@ final class SoundBank {
 
     private func stopAllVoices() {
         for cueVoices in voices.values {
-            for node in cueVoices where node.isPlaying {
+            for node in cueVoices {
                 node.stop()
             }
         }
@@ -196,6 +196,10 @@ final class ShutterView: NSView {
     override func pressureChange(with event: NSEvent) {
         guard let window = window, window.isVisible, !window.isMiniaturized else {
             stopPress(reason: .hide)
+            return
+        }
+        guard window.isKeyWindow, NSApp.isActive else {
+            stopPress(reason: .deactivation)
             return
         }
         guard event.phase != .cancelled && event.phase != .ended else {
@@ -388,9 +392,16 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         let menu = NSMenu()
         let appItem = NSMenuItem()
         let actions = NSMenu()
-        actions.addItem(withTitle: "隱藏取景框", action: #selector(hideWindow(_:)), keyEquivalent: "h")
+        let closeItem = NSMenuItem(title: "隱藏取景框", action: #selector(hideWindow(_:)), keyEquivalent: "w")
+        closeItem.target = self
+        actions.addItem(closeItem)
+        let hideItem = NSMenuItem(title: "隱藏 ShutterPad", action: #selector(hideWindow(_:)), keyEquivalent: "h")
+        hideItem.target = self
+        actions.addItem(hideItem)
         actions.addItem(NSMenuItem.separator())
-        actions.addItem(withTitle: "結束 ShutterPad", action: #selector(quitApp(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "結束 ShutterPad", action: #selector(quitApp(_:)), keyEquivalent: "q")
+        quitItem.target = self
+        actions.addItem(quitItem)
         appItem.submenu = actions
         menu.addItem(appItem)
         NSApp.mainMenu = menu
@@ -547,7 +558,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         pad.stopPress(reason: .deactivation)
         let isVisibleOnScreen = window.isVisible && !window.isMiniaturized
         showMenuItem.isEnabled = !(isVisibleOnScreen && NSApp.isActive)
-        hideMenuItem.isEnabled = window.isVisible
+        hideMenuItem.isEnabled = window.isVisible || window.isMiniaturized
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -8,12 +8,15 @@
 
 需要 macOS 13 或更新版本、Apple Silicon 或 Intel Mac，以及支援 Force Touch 的內建觸控板或 Magic Trackpad。請在系統設定的「觸控式軌跡板」開啟「用力長按和觸覺回饋」。
 
-[下載 ShutterPad 0.2.0](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.0/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
+[下載 ShutterPad 0.2.1](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.1/ShutterPad.zip) 後解壓縮，將 ShutterPad.app 拖到「應用程式」。也可以透過專案的 Homebrew tap 安裝。
 
 ```sh
-brew install --cask shawn-t516/shutterpad/shutterpad
+brew tap shawn-t516/shutterpad https://github.com/shawn-t516/ShutterPad.git
+brew install --cask shutterpad
 open -a ShutterPad
 ```
+
+首次安裝才需要執行 `brew tap`。Cask 與原始碼在同一個 repo。若已安裝舊版獨立 tap，先執行 `brew untap --force shawn-t516/shutterpad`，再用上方網址重新 tap，並執行 `brew upgrade --cask shutterpad`。
 
 此測試版使用 ad-hoc 簽署，未經 Apple 公證。macOS 可能阻擋下載版或 Homebrew 安裝版啟動。可在本機從原始碼建置。
 
