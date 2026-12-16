@@ -414,6 +414,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu!
+    @MainActor private lazy var updateMenu = UpdateMenu()
     private var showMenuItem: NSMenuItem!
     private var hideMenuItem: NSMenuItem!
     private var backgroundMenuItem: NSMenuItem!
@@ -586,6 +587,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.delegate = self
+        updateMenu.addItems(to: menu)
+        menu.addItem(.separator())
 
         let showItem = NSMenuItem(title: "顯示取景框", action: #selector(showWindow(_:)), keyEquivalent: "")
         showItem.target = self
@@ -774,6 +777,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     @MainActor func menuWillOpen(_ menu: NSMenu) {
+        updateMenu.refresh()
         pad.stopPress(reason: .deactivation)
         background?.stopActivePress(reason: .deactivation)
         let isVisibleOnScreen = window.isVisible && !window.isMiniaturized

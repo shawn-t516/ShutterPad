@@ -13,7 +13,23 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.2.5</string>
 	<key>CFBundleVersion</key>
-	<string>8</string>
+	<string>9</string>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>gJcNvMATzxmjEJvx60FIiqqK7vy4f8sGApVqOAQ/ViA=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
