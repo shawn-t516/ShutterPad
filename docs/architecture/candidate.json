@@ -2,13 +2,15 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "ShutterPad · Pressure, feedback and focus points",
+    "title": "ShutterPad · 兩段快門與游標對焦",
     "output": "docs/architecture/shutterpad.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "6ada0eee68d75fc54aabf6a41fd5690390505fbd"
-    }
+      "revision": "53f2aab1cb1a46534f28cdb27c8325d7dd4515de",
+      "link_mode": "local-only"
+    },
+    "locale": "zh-TW"
   },
   "layout": {
     "mode": "auto"
@@ -18,7 +20,7 @@
       "id": "trackpad",
       "type": "external",
       "label": "Force Touch",
-      "sublabel": "Pressure stages",
+      "sublabel": "觸控板按壓",
       "sources": [
         {
           "path": "Sources/main.swift",
@@ -36,7 +38,7 @@
       "id": "view",
       "type": "frontend",
       "label": "ShutterView",
-      "sublabel": "Active viewfinder",
+      "sublabel": "作用中的取景框",
       "sources": [
         {
           "path": "Sources/main.swift",
@@ -53,23 +55,23 @@
     {
       "id": "global",
       "type": "frontend",
-      "label": "Background shutter",
-      "sublabel": "Other apps · opt-in",
+      "label": "背景快門",
+      "sublabel": "被動監聽其他 App",
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 446,
-          "end_line": 480
-        },
-        {
-          "path": "Sources/main.swift",
-          "line": 744,
-          "end_line": 768
+          "line": 441,
+          "end_line": 496
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 378,
-          "end_line": 468
+          "line": 432,
+          "end_line": 465
+        },
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 470,
+          "end_line": 513
         }
       ]
     },
@@ -77,22 +79,22 @@
       "id": "engine",
       "type": "backend",
       "label": "ShutterEngine",
-      "sublabel": "Shared mode and timer",
+      "sublabel": "共用模式與連拍計時",
       "sources": [
         {
           "path": "Sources/PressCycle.swift",
           "line": 189,
-          "end_line": 208
+          "end_line": 211
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 232,
+          "line": 233,
           "end_line": 283
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 283,
-          "end_line": 325
+          "line": 284,
+          "end_line": 326
         }
       ]
     },
@@ -100,7 +102,7 @@
       "id": "cycle",
       "type": "backend",
       "label": "PressCycle",
-      "sublabel": "Focus and shutter",
+      "sublabel": "第二段觸發快門",
       "sources": [
         {
           "path": "Sources/PressCycle.swift",
@@ -112,8 +114,8 @@
     {
       "id": "feedback",
       "type": "backend",
-      "label": "Feedback handler",
-      "sublabel": "View and controller",
+      "label": "回饋與畫面更新",
+      "sublabel": "取景框與控制器",
       "sources": [
         {
           "path": "Sources/main.swift",
@@ -122,8 +124,8 @@
         },
         {
           "path": "Sources/main.swift",
-          "line": 612,
-          "end_line": 620
+          "line": 629,
+          "end_line": 635
         }
       ]
     },
@@ -148,8 +150,8 @@
     {
       "id": "wav",
       "type": "database",
-      "label": "Bundled audio",
-      "sublabel": "Two synthetic WAV files",
+      "label": "內建音效",
+      "sublabel": "對焦與快門 WAV",
       "sources": [
         {
           "path": "Sources/main.swift",
@@ -162,7 +164,7 @@
       "id": "haptic",
       "type": "frontend",
       "label": "HapticPerformer",
-      "sublabel": "AppKit feedback",
+      "sublabel": "AppKit 觸覺回饋",
       "sources": [
         {
           "path": "Sources/main.swift",
@@ -174,23 +176,23 @@
     {
       "id": "overlay",
       "type": "frontend",
-      "label": "Focus overlay",
-      "sublabel": "Green squares by pointer",
+      "label": "FocusOverlay",
+      "sublabel": "不攔截點擊的綠框",
       "sources": [
         {
-          "path": "Sources/main.swift",
-          "line": 169,
-          "end_line": 187
+          "path": "Sources/FocusOverlay.swift",
+          "line": 5,
+          "end_line": 46
         },
         {
           "path": "Sources/FocusOverlay.swift",
-          "line": 46,
-          "end_line": 113
+          "line": 48,
+          "end_line": 157
         },
         {
           "path": "Sources/FocusOverlay.swift",
-          "line": 132,
-          "end_line": 156
+          "line": 186,
+          "end_line": 209
         }
       ]
     },
@@ -198,17 +200,22 @@
       "id": "pixels",
       "type": "backend",
       "label": "FocusGrid",
-      "sublabel": "Up to 8 edge cells",
+      "sublabel": "最多八個相鄰小格",
       "sources": [
         {
-          "path": "Sources/FocusOverlay.swift",
-          "line": 121,
-          "end_line": 132
+          "path": "Sources/FocusGrid.swift",
+          "line": 4,
+          "end_line": 101
         },
         {
           "path": "Sources/FocusGrid.swift",
-          "line": 3,
-          "end_line": 58
+          "line": 103,
+          "end_line": 206
+        },
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 173,
+          "end_line": 184
         }
       ]
     },
@@ -216,22 +223,45 @@
       "id": "screen",
       "type": "external",
       "label": "ScreenCaptureKit",
-      "sublabel": "Other apps · macOS 14+",
+      "sublabel": "其他 App · macOS 14+",
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 688,
-          "end_line": 710
+          "line": 705,
+          "end_line": 737
         },
         {
           "path": "Sources/FocusOverlay.swift",
-          "line": 46,
-          "end_line": 113
+          "line": 109,
+          "end_line": 146
         },
         {
           "path": "Sources/FocusOverlay.swift",
-          "line": 114,
-          "end_line": 120
+          "line": 166,
+          "end_line": 171
+        }
+      ]
+    },
+    {
+      "id": "diagnosis",
+      "type": "frontend",
+      "label": "上次背景按壓",
+      "sublabel": "最高段數與快門次數",
+      "sources": [
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 328,
+          "end_line": 374
+        },
+        {
+          "path": "Sources/PressCycle.swift",
+          "line": 516,
+          "end_line": 531
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 761,
+          "end_line": 772
         }
       ]
     }
@@ -241,92 +271,104 @@
       "id": "input",
       "from": "trackpad",
       "to": "view",
-      "label": "in view",
+      "label": "取景框內",
       "variant": "emphasis"
     },
     {
       "id": "stage",
       "from": "view",
       "to": "engine",
-      "label": "stage"
+      "label": "壓力段數"
     },
     {
       "id": "play",
       "from": "feedback",
       "to": "audio",
-      "label": "play cue"
+      "label": "播放"
     },
     {
       "id": "load",
       "from": "audio",
       "to": "wav",
-      "label": "load"
+      "label": "載入"
     },
     {
       "id": "check",
       "from": "engine",
       "to": "cycle",
-      "label": "press rules"
+      "label": "按壓規則"
     },
     {
       "id": "touch",
       "from": "feedback",
       "to": "haptic",
-      "label": "if enabled"
+      "label": "已開啟時"
     },
     {
       "id": "other",
       "from": "trackpad",
       "to": "global",
-      "label": "when enabled"
+      "label": "背景開關開啟"
     },
     {
       "id": "route",
       "from": "global",
       "to": "engine",
-      "label": "stage or release"
+      "label": "段數或放開"
     },
     {
       "id": "cue",
       "from": "engine",
       "to": "feedback",
-      "label": "cue"
+      "label": "狀態與提示"
     },
     {
       "id": "lock",
       "from": "feedback",
       "to": "overlay",
-      "label": "focus + enabled"
+      "label": "合焦且開啟"
     },
     {
       "id": "rank",
       "from": "overlay",
       "to": "pixels",
-      "label": "contrast"
+      "label": "挑選相鄰格"
     },
     {
       "id": "crop",
       "from": "overlay",
       "to": "screen",
-      "label": "opt-in + permission"
+      "label": "啟用且已授權"
+    },
+    {
+      "id": "observe",
+      "from": "global",
+      "to": "diagnosis",
+      "label": "按壓摘要"
+    },
+    {
+      "id": "count",
+      "from": "engine",
+      "to": "diagnosis",
+      "label": "背景回饋計數"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Pressure",
+      "title": "為什麼背景可能只有對焦音？",
       "items": [
-        "A pressure-capable click can focus. Only a real second stage can fire the shutter.",
-        "The menu reports the highest pressure stage received from other apps."
+        "取景框要求兩段壓力。背景只能觀察其他 App 收到的事件，未必有第二段。",
+        "支援壓力的點擊可先對焦。普通點擊、放開與停留都無法觸發快門。",
+        "選單只保留最近一次背景按壓的摘要。快門次數代表引擎觸發次數，實際音效和觸感仍需實機確認。"
       ]
     },
     {
       "dot": "emerald",
-      "title": "Focus display",
+      "title": "游標所在螢幕都能對焦",
       "items": [
-        "The local viewfinder supplies its own pixels. Cross-app sampling requires explicit opt-in and screen recording access.",
-        "The overlay ranks contrast near the pointer. A flat scene or unavailable image yields one square.",
-        "Hiding focus points stops sampling. Sound and haptics remain independent."
+        "綠框不攔截點擊。跨 App 取樣限合焦時游標周圍 176 × 112 點，需開啟跨 App 像素對焦並授予螢幕錄製權限。",
+        "取景框直接讀取自身畫面。沒有影像或邊緣時顯示單框。關閉綠框會停止取樣，音效與觸覺仍可使用。"
       ]
     }
   ]

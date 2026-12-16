@@ -70,3 +70,9 @@ cd ShutterPad
 ```
 
 The script runs the tests, builds a Universal app, and opens it. Use `./build.command --package` to create `build/ShutterPad.zip` instead.
+
+### Testing the 0.2.5 source build
+
+The download and Homebrew links above still point to 0.2.4. In the development build, the focus overlay spans the display under the pointer and lets clicks and drags pass through. It uses the same 176 × 112 point sample to group up to eight adjacent 7-point squares around one nearby edge. A plain area or an unavailable sample shows one small square.
+
+After a press, check **上次背景按壓** in the menu. **第一段（僅單段）** means the foreground control reported a single-stage pressure behavior. **第一段** alone means only the first stage arrived. **第二段（僅結束事件）** means stage two appeared only on end or cancellation, which cannot fire the shutter. **快門 1 次** counts one shutter trigger. It cannot confirm audible sound or physical feedback. Turning off background shutter clears this in-memory summary.
