@@ -16,7 +16,7 @@ brew install --cask shutterpad
 open -a ShutterPad
 ```
 
-首次安裝才需要執行 `brew tap`。Cask 與原始碼在同一個 repo。若已安裝舊版獨立 tap，先執行 `brew untap --force shawn-t516/shutterpad`，再用上方網址重新 tap，並執行 `brew upgrade --cask shutterpad`。
+首次安裝才需要執行 `brew tap`。Cask 與原始碼在同一個 repo。若已安裝舊版獨立 tap，先結束舊版，執行 `brew uninstall --cask shutterpad` 和 `brew untap shawn-t516/shutterpad`，再照上方指令重新安裝。
 
 此測試版使用 ad-hoc 簽署，未經 Apple 公證。macOS 可能阻擋下載版或 Homebrew 安裝版啟動。可在本機從原始碼建置。
 
