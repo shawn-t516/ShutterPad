@@ -2,12 +2,12 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "ShutterPad · Foreground and background shutter",
+    "title": "ShutterPad · Pressure, feedback and focus points",
     "output": "docs/architecture/shutterpad.html",
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "a255eec8c43c9e4a08cb1529f528a3c23c130cd8"
+      "revision": "6ada0eee68d75fc54aabf6a41fd5690390505fbd"
     }
   },
   "layout": {
@@ -22,13 +22,13 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 153,
-          "end_line": 159
+          "line": 159,
+          "end_line": 161
         },
         {
           "path": "Sources/main.swift",
-          "line": 203,
-          "end_line": 223
+          "line": 209,
+          "end_line": 231
         }
       ]
     },
@@ -40,13 +40,13 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 153,
-          "end_line": 168
+          "line": 159,
+          "end_line": 183
         },
         {
           "path": "Sources/main.swift",
-          "line": 203,
-          "end_line": 230
+          "line": 209,
+          "end_line": 236
         }
       ]
     },
@@ -58,18 +58,18 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 427,
-          "end_line": 465
+          "line": 446,
+          "end_line": 480
         },
         {
           "path": "Sources/main.swift",
-          "line": 662,
-          "end_line": 670
+          "line": 744,
+          "end_line": 768
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 376,
-          "end_line": 458
+          "line": 378,
+          "end_line": 468
         }
       ]
     },
@@ -82,17 +82,17 @@
         {
           "path": "Sources/PressCycle.swift",
           "line": 189,
-          "end_line": 204
+          "end_line": 208
         },
         {
           "path": "Sources/PressCycle.swift",
           "line": 232,
-          "end_line": 258
+          "end_line": 283
         },
         {
           "path": "Sources/PressCycle.swift",
           "line": 283,
-          "end_line": 323
+          "end_line": 325
         }
       ]
     },
@@ -117,13 +117,13 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 160,
-          "end_line": 168
+          "line": 161,
+          "end_line": 181
         },
         {
           "path": "Sources/main.swift",
-          "line": 586,
-          "end_line": 593
+          "line": 612,
+          "end_line": 620
         }
       ]
     },
@@ -168,6 +168,70 @@
           "path": "Sources/main.swift",
           "line": 127,
           "end_line": 132
+        }
+      ]
+    },
+    {
+      "id": "overlay",
+      "type": "frontend",
+      "label": "Focus overlay",
+      "sublabel": "Green squares by pointer",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 169,
+          "end_line": 187
+        },
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 46,
+          "end_line": 113
+        },
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 132,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "pixels",
+      "type": "backend",
+      "label": "FocusGrid",
+      "sublabel": "Up to 8 edge cells",
+      "sources": [
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 121,
+          "end_line": 132
+        },
+        {
+          "path": "Sources/FocusGrid.swift",
+          "line": 3,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "screen",
+      "type": "external",
+      "label": "ScreenCaptureKit",
+      "sublabel": "Other apps · macOS 14+",
+      "sources": [
+        {
+          "path": "Sources/main.swift",
+          "line": 688,
+          "end_line": 710
+        },
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 46,
+          "end_line": 113
+        },
+        {
+          "path": "Sources/FocusOverlay.swift",
+          "line": 114,
+          "end_line": 120
         }
       ]
     }
@@ -227,24 +291,42 @@
       "from": "engine",
       "to": "feedback",
       "label": "cue"
+    },
+    {
+      "id": "lock",
+      "from": "feedback",
+      "to": "overlay",
+      "label": "focus + enabled"
+    },
+    {
+      "id": "rank",
+      "from": "overlay",
+      "to": "pixels",
+      "label": "contrast"
+    },
+    {
+      "id": "crop",
+      "from": "overlay",
+      "to": "screen",
+      "label": "opt-in + permission"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Foreground",
+      "title": "Pressure",
       "items": [
-        "The viewfinder accepts pressure only while active.",
-        "Stage one focuses. Stage two fires. Switching apps ends the current burst."
+        "A pressure-capable click can focus. Only a real second stage can fire the shutter.",
+        "The menu reports the highest pressure stage received from other apps."
       ]
     },
     {
       "dot": "emerald",
-      "title": "Background · off at launch",
+      "title": "Focus display",
       "items": [
-        "The menu switch installs a passive event monitor for other apps.",
-        "A pressure-capable click can focus. A shutter requires stage two.",
-        "Turning the switch off removes the monitor and stops the background burst."
+        "The local viewfinder supplies its own pixels. Cross-app sampling requires explicit opt-in and screen recording access.",
+        "The overlay ranks contrast near the pointer. A flat scene or unavailable image yields one square.",
+        "Hiding focus points stops sampling. Sound and haptics remain independent."
       ]
     }
   ]

@@ -1,6 +1,6 @@
 cask "shutterpad" do
-  version "0.2.3"
-  sha256 "4a8777b385a1f84dcb6dea2dc83131fe55c1588c4d7704c7eaf73add7c808596"
+  version "0.2.4"
+  sha256 "09c717af4a8bc7033d9c1eae9a5d9f7088fb9a31ff7e82f0b0775d4a1ab3a98c"
 
   url "https://github.com/shawn-t516/ShutterPad/releases/download/v#{version}/ShutterPad.zip"
   name "ShutterPad"
