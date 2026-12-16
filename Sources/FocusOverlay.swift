@@ -7,6 +7,14 @@ final class FocusOverlay {
                                 backing: .buffered, defer: false)
     private let outlines = CAShapeLayer()
     private var tracking: Task<Void, Never>?
+    var isEnabled = true {
+        didSet {
+            if !isEnabled {
+                sampleOtherApps = false
+                stop()
+            }
+        }
+    }
     var sampleOtherApps = false
 
     init() {
@@ -29,7 +37,6 @@ final class FocusOverlay {
     }
 
     func stop() {
-        guard tracking != nil else { return }
         tracking?.cancel()
         tracking = nil
         outlines.removeAllAnimations()
@@ -38,13 +45,14 @@ final class FocusOverlay {
 
     func start(in view: NSView?) {
         stop()
+        guard isEnabled else { return }
         let local = view != nil
         tracking = Task { [weak self, weak view] in
             guard let self else { return }
             var lastCells: [Int]?
             var filter: SCContentFilter?
             var lastDisplay: CGDirectDisplayID?
-            while !Task.isCancelled {
+            while !Task.isCancelled && isEnabled {
                 let point = NSEvent.mouseLocation
                 guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) else { break }
                 let area: CGRect
@@ -70,15 +78,15 @@ final class FocusOverlay {
                         view.cacheDisplay(in: local, to: bitmap)
                         image = bitmap.cgImage
                     }
-                } else if #available(macOS 14.0, *), !local, sampleOtherApps, CGPreflightScreenCaptureAccess(),
+                } else if #available(macOS 14.0, *), !local, isEnabled, sampleOtherApps, CGPreflightScreenCaptureAccess(),
                           let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID {
                     if id != lastDisplay {
                         filter = try? await Self.filter(for: id)
                         lastDisplay = id
                     }
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled, isEnabled else { return }
                     guard NSEvent.pressedMouseButtons & 1 != 0 else { break }
-                    if let filter {
+                    if sampleOtherApps, let filter {
                         let config = SCStreamConfiguration()
                         config.showsCursor = false
                         config.width = 176
@@ -88,7 +96,7 @@ final class FocusOverlay {
                         image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
                     }
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, isEnabled else { return }
                 let cells = image.map(Self.cells) ?? []
                 image = nil
                 if cells != lastCells || cells.isEmpty {

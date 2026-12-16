@@ -168,7 +168,7 @@ final class ShutterView: NSView {
         }
         engine.onStateChange = { [weak self] in
             guard let self = self else { return }
-            if self.engine.stage == 1 && !self.engine.cycle.fired {
+            if self.engine.stage == 1 && !self.engine.cycle.fired && self.focusOverlay.isEnabled {
                 self.focusOverlay.start(in: self.isForegroundPressActive ? self : nil)
             } else {
                 self.focusOverlay.stop()
@@ -393,11 +393,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private var background: BackgroundShutterRouter?
     private var workspaceObservers: [NSObjectProtocol] = []
 
+    private static let focusBoxDefaultsKey = "showFocusBox"
+
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu!
     private var showMenuItem: NSMenuItem!
     private var hideMenuItem: NSMenuItem!
     private var backgroundMenuItem: NSMenuItem!
+    private let focusBoxItem = NSMenuItem(title: "顯示對焦綠框", action: #selector(toggleFocusBox(_:)), keyEquivalent: "")
     private let pressureStatus = NSMenuItem()
     private let pixelItem = NSMenuItem(title: "跨 App 像素對焦", action: #selector(togglePixels(_:)), keyEquivalent: "")
 
@@ -537,7 +540,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         NSApp.mainMenu = menu
     }
 
-    private func setupStatusBar() {
+    @MainActor private func setupStatusBar() {
+        pad.focusOverlay.isEnabled = UserDefaults.standard.object(forKey: Self.focusBoxDefaultsKey) as? Bool ?? true
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             if let image = NSImage(systemSymbolName: "camera.aperture", accessibilityDescription: "ShutterPad") {
@@ -562,6 +566,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         hideItem.target = self
         menu.addItem(hideItem)
         hideMenuItem = hideItem
+
+        menu.addItem(NSMenuItem.separator())
+
+        focusBoxItem.target = self
+        focusBoxItem.state = pad.focusOverlay.isEnabled ? .on : .off
+        menu.addItem(focusBoxItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -675,6 +685,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         syncAudioState(viewfinderVisible: false)
     }
 
+    @MainActor @objc private func toggleFocusBox(_ sender: NSMenuItem) {
+        let enabled = !pad.focusOverlay.isEnabled
+        pad.focusOverlay.isEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.focusBoxDefaultsKey)
+        focusBoxItem.state = enabled ? .on : .off
+        pad.needsDisplay = true
+    }
+
     @MainActor @objc private func toggleBackgroundShutter(_ sender: Any?) {
         guard let background = background else { return }
         let target = !background.isEnabled
@@ -688,7 +706,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     @MainActor @objc private func togglePixels(_ sender: NSMenuItem) {
-        guard background?.isEnabled == true else { return }
+        guard background?.isEnabled == true, pad.focusOverlay.isEnabled else { return }
         let enable = !pad.focusOverlay.sampleOtherApps
         pad.focusOverlay.sampleOtherApps = enable && (CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess())
         if enable && !pad.focusOverlay.sampleOtherApps {
@@ -730,6 +748,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         showMenuItem.isEnabled = !(isVisibleOnScreen && NSApp.isActive)
         hideMenuItem.isEnabled = window.isVisible || window.isMiniaturized
         backgroundMenuItem.state = (background?.isEnabled ?? false) ? .on : .off
+        focusBoxItem.state = pad.focusOverlay.isEnabled ? .on : .off
         let enabled = backgroundMenuItem.state == .on
         pressureStatus.isHidden = !enabled
         switch background?.lastPressureStage {
@@ -739,7 +758,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         default: pressureStatus.title = "等待背景按壓"
         }
         if #available(macOS 14, *) {
-            pixelItem.isEnabled = enabled
+            pixelItem.isEnabled = enabled && pad.focusOverlay.isEnabled
             pixelItem.state = pad.focusOverlay.sampleOtherApps ? .on : .off
         } else {
             pixelItem.title = "跨 App 像素對焦需 macOS 14 以上"
