@@ -347,6 +347,16 @@ struct BackgroundPressDiagnostic: Equatable {
         }
     }
 
+    var focusedCaption: String? {
+        if peakStage == 0 {
+            return "已對焦・尚未收到壓力段數"
+        }
+        if pressureBehavior == .singleStageOnly {
+            return "已合焦・此處僅單段"
+        }
+        return nil
+    }
+
     static func statusTitle(for diagnostic: BackgroundPressDiagnostic?) -> String {
         guard let diagnostic = diagnostic else {
             return "等待背景按壓"
@@ -403,6 +413,10 @@ final class BackgroundShutterRouter {
     var isPressActive: Bool {
         if case .idle = pressState { return false }
         return true
+    }
+
+    var activePressDiagnostic: BackgroundPressDiagnostic? {
+        isPressActive ? lastPress : nil
     }
 
     init(

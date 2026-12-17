@@ -879,6 +879,35 @@ test("Foreground shots stay isolated from background diagnostics and shutdown de
            "Shutdown clears diagnostics and detaches engine hooks")
 }
 
+test("External focusedCaption distinguishes click-only, single-stage, and real two-stage transitions") {
+    let h = BackgroundHarness(mode: .single, localPressActive: false)
+    expect(h.router.activePressDiagnostic == nil, "Idle router exposes no active diagnostic")
+
+    // Click-only (peakStage == 0): honest caption, not asking to press deeper.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    expect(h.router.activePressDiagnostic?.peakStage == 0, "Click-only peak stage is 0")
+    expect(h.router.activePressDiagnostic?.focusedCaption == "已對焦・尚未收到壓力段數",
+           "Click-only external press supplies honest caption")
+
+    // Transition to real stage 1 (two-stage) while engine.stage stays 1: diagnostic updates and caption returns nil.
+    let before = h.router.activePressDiagnostic
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .twoStage))
+    expect(h.router.activePressDiagnostic != before && h.router.activePressDiagnostic?.peakStage == 1,
+           "Stage 1 arrival updates active diagnostic despite unchanged engine.stage")
+    expect(h.router.activePressDiagnostic?.focusedCaption == nil,
+           "Real two-stage stage 1 falls back to normal viewfinder caption")
+    h.emit(.leftMouseUp)
+    expect(h.router.activePressDiagnostic == nil, "Release clears active diagnostic")
+
+    // Single-stage surface avoids asking to press deeper.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
+    expect(h.router.activePressDiagnostic?.peakStage == 1 && h.router.activePressDiagnostic?.focusedCaption == "已合焦・此處僅單段",
+           "Single-stage external press reports single-stage caption")
+    h.emit(.leftMouseUp)
+    expect(h.router.activePressDiagnostic == nil, "Release after single-stage clears active diagnostic")
+}
+
 // MARK: - FocusGrid tests
 
 private func isSingleConnectedCluster(_ cells: [Int]) -> Bool {

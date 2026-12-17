@@ -135,6 +135,7 @@ final class ShutterView: NSView {
     let focusOverlay = FocusOverlay()
     var onFeedback: ((FeedbackEvent) -> Void)?
     var onBeforeForegroundPress: (() -> Void)?
+    var activeExternalPress: (() -> BackgroundPressDiagnostic?)?
 
     private let engine: ShutterEngine
     private(set) var isForegroundPressActive = false
@@ -300,6 +301,9 @@ final class ShutterView: NSView {
             }
         }
         if cycle.focused {
+            if !isForegroundPressActive, let caption = activeExternalPress?()?.focusedCaption {
+                return caption
+            }
             return "已合焦・繼續加壓"
         }
         return "在此按下觸控板"
@@ -395,7 +399,10 @@ final class ShutterView: NSView {
         let counterWidth = textSize(counterText, size: 13).width
         drawText(counterText, at: NSPoint(x: bounds.width - 18 - counterWidth, y: hudY), size: 13, color: white)
 
-        labelCentered("STAGE  \(engine.stage)", x, hudY, 12, muted)
+        let stageText = (!isForegroundPressActive && cycle.focused && !cycle.fired && activeExternalPress?()?.peakStage == 0)
+            ? "STAGE  —"
+            : "STAGE  \(engine.stage)"
+        labelCentered(stageText, x, hudY, 12, muted)
         labelCentered(statusCaption, x, 43, 17, tint)
         labelCentered(footerHint, x, 15, 12, muted)
     }
@@ -478,17 +485,23 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             isPrimaryButtonPressed: {
                 (NSEvent.pressedMouseButtons & 1) != 0
             },
-            installMonitor: { emit in
+            installMonitor: { [weak self] emit in
                 let mask: NSEvent.EventTypeMask = [.pressure, .leftMouseDown, .leftMouseUp]
-                guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { event in
+                guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
                     switch event.type {
                     case .pressure:
+                        let previous = self?.background?.activePressDiagnostic
                         let ended = !event.phase.intersection([.ended, .cancelled]).isEmpty
                         emit(.pressure(
                             stage: event.stage,
                             endedOrCancelled: ended,
                             behavior: Self.pressureBehaviorSupport(event.pressureBehavior)
                         ))
+                        if let self = self,
+                           self.background?.activePressDiagnostic != previous,
+                           let window = self.window, window.isVisible, !window.isMiniaturized {
+                            self.pad.needsDisplay = true
+                        }
                     case .leftMouseDown:
                         emit(.leftMouseDown(supportsPressure: event.associatedEventsMask.contains(.pressure)))
                     case .leftMouseUp:
@@ -504,6 +517,9 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                 }
             }
         )
+        pad.activeExternalPress = { [weak self] in
+            self?.background?.activePressDiagnostic
+        }
         pad.onBeforeForegroundPress = { [weak self] in
             self?.background?.stopActivePress(reason: .deactivation)
         }
