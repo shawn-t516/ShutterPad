@@ -1,51 +1,31 @@
-<p align="center"><img src="docs/images/shutterpad.svg" width="96" alt="ShutterPad focus ring"></p>
+<p align="center"><img src="docs/images/shutterpad.svg" width="76" alt=""></p>
 <h1 align="center">ShutterPad</h1>
-<p align="center"><strong>Turn your MacBook trackpad into a two-stage camera shutter.</strong></p>
-<p align="center">
-  <a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.4/ShutterPad.zip">Download 0.2.4 beta</a> ·
-  <a href="#install">Homebrew</a> ·
-  <a href="README.zh-TW.md">繁體中文</a>
-</p>
+<p align="center"><strong>Turn your Mac trackpad into a two-stage camera shutter.</strong><br>
+Half-press to focus. Press deeper to feel the shutter.</p>
 
-<p align="center"><img src="docs/images/viewfinder.png" width="480" alt="The ShutterPad viewfinder at stage one, with a green focus frame and the shot counter still at zero"></p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.4/ShutterPad.zip"><strong>↓ Download</strong></a> &nbsp; · &nbsp; <a href="#homebrew">Homebrew</a> &nbsp; · &nbsp; <a href="README.zh-TW.md">繁體中文</a></p>
 
-Press until the frame turns green and you hear the focus beep. Press a little deeper for the mechanical shutter sound and a tap under your fingertip. Hold there to fire a burst.
+<p align="center"><img src="docs/images/shutterpad-mac.webp" width="1040" alt="An illustrated Force Touch trackpad beside ShutterPad’s viewfinder. The green square shows focus at stage one. The shot counter is still zero."></p>
 
-ShutterPad lives in your Mac menu bar. Open the viewfinder from the aperture icon, adjust the volume, and switch haptics or the green focus overlay on or off. Close the window to tuck it away.
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.4">0.2.4 beta</a> &nbsp;·&nbsp; macOS 13+ &nbsp;·&nbsp; Force Touch</p>
 
-## One press, three ways to shoot
+## Try your first press
 
-| Mode | What happens at the second pressure stage |
+Open ShutterPad from the aperture icon in the menu bar. Move the pointer inside the viewfinder and press until the green square lights up. You'll hear the [focus beep](https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/focus.wav). Keep your finger down and press a little deeper for the [shutter sound](https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/shutter.wav). Lift your finger to reset.
+
+ShutterPad simulates a camera shutter. It never opens your camera or takes a photo. The controls are in Traditional Chinese. You can adjust the volume, haptics and green focus squares independently.
+
+| Choose a mode | Hold the second stage |
 | --- | --- |
-| **Single** · 單張 | One click, even if you keep pressing. |
-| **Three-shot** · 三連拍 | Up to three clicks. Ease off early to stop. |
-| **Continuous** · 持續連拍 | About six clicks per second for as long as you hold. |
+| **Single** · 單張 | One shutter click per press. |
+| **Three-shot** · 三連拍 | Up to three clicks. Ease off to stop early. |
+| **Continuous** · 持續連拍 | About six clicks a second until you ease off. |
 
-![Three-shot example. The first pressure stage locks focus. Holding the second stage triggers three shots. Releasing resets the shutter.](docs/images/pressure.svg)
-
-Place the pointer inside the viewfinder before pressing. Only an actual second pressure stage fires the shutter—a normal click or release never triggers it. Release fully to start a new shot. Switching apps stops the current burst. The interface is currently in Traditional Chinese. The preview above shows the app rendered with simulated pressure.
-
-### Focus overlay
-
-At focus, ShutterPad analyzes local contrast in a 176 × 112 point neighborhood around the pointer and places up to eight dynamic green squares. Plain scenes, or sessions without screen analysis enabled, show a single green square. Inside the viewfinder, it analyzes its own content with no permissions required.
-
-Toggle **顯示對焦綠框** from the menu bar at any time. It defaults to on and remembers your setting. Turning it off clears **跨 App 像素對焦** and stops sampling, while audio and haptics remain unaffected.
-
-### Use the shutter in other apps
-
-Choose **背景快門（其他 App）** from the menu bar aperture icon. The switch starts off each time you launch ShutterPad. Turn it on, switch to another app, and press again. You can hide the viewfinder. The same shooting mode, volume and haptics settings apply. Choose the item again to stop listening.
-
-Try a blank area first. The foreground app still handles your click or Force Click. Only an actual second pressure stage fires the shutter—other apps may not provide stage 2 events, so you may hear only the focus beep. Reopen the menu to see the last background press status (**僅收到點擊**, **第一段**, or **第二段**). Haptic feedback depends on the trackpad and system settings.
-
-For multi-point green squares over other apps, separately enable **跨 App 像素對焦** (off by default, **macOS 14 or later**). It requires macOS **Screen Recording** permission; if macOS requires a restart after granting access, re-enable the option afterward. Without permission, a single green square is shown.
-
-**Privacy.** With background shutter on, ShutterPad observes pressure and primary button events from other apps, and reads the current pointer position while focusing to place the focus overlay. When **跨 App 像素對焦** is enabled, only the 176 × 112 point region around the pointer is processed locally during focus—no screenshots are saved or uploaded. ShutterPad does not read keystrokes, save input events, access your camera, or save photos. The synthesized sounds are inspired by the Sony α7 IV. ShutterPad is independent of Sony.
+![Three-shot mode. Hold at the first pressure stage to focus, then at the second for three clicks. Release to reset.](docs/images/pressure.svg)
 
 ## Install
 
-Requires **macOS 13 or later** on Apple silicon or Intel and a Force Touch trackpad (**macOS 14 or later** for **跨 App 像素對焦**). A compatible Magic Trackpad works too. Enable **Force Click and haptic feedback** in System Settings → Trackpad.
-
-The direct download and Homebrew cask use the same Developer ID–signed app. Apple has notarized it, and the app includes the notarization ticket.
+[Download the signed and notarized Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.4/ShutterPad.zip), unzip it and drag **ShutterPad.app** to **Applications**. It runs on Apple silicon and Intel Macs with a Force Touch trackpad, including compatible Magic Trackpads. In **System Settings → Trackpad**, turn on **Force Click and haptic feedback**.
 
 ### Homebrew
 
@@ -55,13 +35,39 @@ brew install --cask shutterpad
 open -a ShutterPad
 ```
 
-Run the tap command once. The cask lives in this repository. If you installed from the retired tap, quit ShutterPad, run `brew uninstall --cask shutterpad` and `brew untap shawn-t516/shutterpad`, then use the commands above.
+## Beyond the viewfinder
 
-### Direct download
+In **0.2.4**, choose **背景快門（其他 App）** from the menu bar, then switch to another app. Try an empty area first. Your clicks and drags still go to that app. Uncheck the item to stop listening. Background input starts off each time you launch ShutterPad.
 
-[Download the Universal Mac app](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.4/ShutterPad.zip), unzip it, and drag **ShutterPad.app** to Applications. See the [release notes](https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.4) for the SHA-256 checksum.
+<details>
+<summary><strong>Why do I sometimes hear only the focus beep?</strong></summary>
 
-### Build locally
+The control under the pointer may send only the first pressure stage. Check the last background press in the menu, then try the same gesture inside ShutterPad. Only a second pressure stage fires the shutter. A click, a long hold at stage one or a release won't fire it.
+
+</details>
+
+<details>
+<summary><strong>What can ShutterPad see?</strong></summary>
+
+The viewfinder analyzes its own content. In the background, ShutterPad observes pressure, the primary mouse button and the pointer position. It never reads keystrokes.
+
+For up to eight green focus squares in other apps, enable **跨 App 像素對焦** on macOS 14 or later and grant Screen Recording access. During focus, ShutterPad analyzes only a 176 × 112 point area around the pointer locally. It saves and uploads no screenshots. Without access you still get a single square. Switching off **顯示對焦綠框** also turns off sampling.
+
+</details>
+
+<details>
+<summary><strong>What's changing in 0.2.5?</strong> · In development</summary>
+
+**背景執行** is a single switch for the entire display under your pointer, even with the viewfinder open. Turn it off to use the viewfinder alone.
+
+**關於 ShutterPad** shows the version and build. **檢查更新…** checks for a new version. **自動偵測更新** checks daily, and **自動更新** also downloads and installs signed updates on quit. Both options start off. Update checks contact GitHub. The public update feed is pending.
+
+</details>
+
+<details>
+<summary><strong>Build from source or migrate an older tap</strong></summary>
+
+With Xcode Command Line Tools installed, run the following commands.
 
 ```sh
 git clone https://github.com/shawn-t516/ShutterPad.git
@@ -69,10 +75,12 @@ cd ShutterPad
 ./build.command
 ```
 
-The script runs the tests, builds a Universal app, and opens it. Use `./build.command --package` to create `build/ShutterPad.zip` instead.
+The script runs tests, builds a Universal app and opens it. Use `./build.command --package` to create `build/ShutterPad.zip`. The 0.2.5 source build downloads Sparkle 2.11.0 once and verifies its SHA-256 digest.
 
-### Testing the 0.2.5 source build
+If you installed from the retired standalone tap, quit ShutterPad, run `brew uninstall --cask shutterpad` and `brew untap shawn-t516/shutterpad`, then follow the Homebrew instructions above.
 
-The download and Homebrew links above still point to 0.2.4. In the development build, the focus overlay spans the display under the pointer and lets clicks and drags pass through. It uses the same 176 × 112 point sample to group up to eight adjacent 7-point squares around one nearby edge. A plain area or an unavailable sample shows one small square.
+</details>
 
-After a press, check **上次背景按壓** in the menu. **第一段（僅單段）** means the foreground control reported a single-stage pressure behavior. **第一段** alone means only the first stage arrived. **第二段（僅結束事件）** means stage two appeared only on end or cancellation, which cannot fire the shutter. **快門 1 次** counts one shutter trigger. It cannot confirm audible sound or physical feedback. Turning off background shutter clears this in-memory summary.
+[Release notes](https://github.com/shawn-t516/ShutterPad/releases) · [Report an issue](https://github.com/shawn-t516/ShutterPad/issues)
+
+The synthesized sounds take inspiration from the Sony α7 IV. ShutterPad is independent of Sony.
