@@ -60,6 +60,8 @@ For up to eight green focus squares in other apps, enable **跨 App 像素對焦
 
 **背景執行** is a single switch for the entire display under your pointer, even with the viewfinder open. Turn it off to use the viewfinder alone.
 
+Local test build 12 adds single-finger pressure sensing for the built-in Force Touch trackpad. Press to focus, then press deeper to shoot. The menu distinguishes a measured deep press (**觸控板深按**) from a native second stage (**第二段**). The sensor uses the private MultitouchSupport framework and has been calibrated on one Mac. If the framework is unavailable and the other app sends no second stage, you may hear only the focus tone.
+
 **關於 ShutterPad** shows the version and build. **檢查更新…** checks for a new version. **自動偵測更新** checks daily, and **自動更新** also downloads and installs signed updates on quit. Both options start off. Update checks use the [signed update feed](https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/appcast.xml) on GitHub. The 0.2.4 beta does not include the updater.
 
 </details>

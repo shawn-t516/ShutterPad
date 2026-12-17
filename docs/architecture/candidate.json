@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "1dcaf9fd22104d0bc0b07aaf4aa0263ac10c2c38",
+      "revision": "43a61c01bc232c075830007137c81004ce680730",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -31,6 +31,11 @@
           "path": "Sources/main.swift",
           "line": 224,
           "end_line": 249
+        },
+        {
+          "path": "Sources/TrackpadForce.swift",
+          "line": 52,
+          "end_line": 75
         }
       ]
     },
@@ -61,22 +66,22 @@
       "id": "global",
       "type": "frontend",
       "label": "背景執行",
-      "sublabel": "全螢幕被動監聽",
+      "sublabel": "全螢幕按壓與裝置力度",
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 479,
-          "end_line": 526
-        },
-        {
-          "path": "Sources/main.swift",
-          "line": 626,
-          "end_line": 634
+          "line": 484,
+          "end_line": 538
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 484,
-          "end_line": 528
+          "line": 490,
+          "end_line": 541
+        },
+        {
+          "path": "Sources/TrackpadForce.swift",
+          "line": 4,
+          "end_line": 46
         }
       ]
     },
@@ -107,7 +112,7 @@
       "id": "cycle",
       "type": "backend",
       "label": "PressCycle",
-      "sublabel": "第二段觸發快門",
+      "sublabel": "深按與單次觸發規則",
       "sources": [
         {
           "path": "Sources/PressCycle.swift",
@@ -129,8 +134,8 @@
         },
         {
           "path": "Sources/main.swift",
-          "line": 661,
-          "end_line": 668
+          "line": 675,
+          "end_line": 682
         }
       ]
     },
@@ -232,8 +237,8 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 745,
-          "end_line": 768
+          "line": 759,
+          "end_line": 782
         },
         {
           "path": "Sources/FocusOverlay.swift",
@@ -251,22 +256,22 @@
       "id": "diagnosis",
       "type": "frontend",
       "label": "上次背景按壓",
-      "sublabel": "最高段數與快門次數",
+      "sublabel": "壓力來源與快門次數",
       "sources": [
         {
           "path": "Sources/PressCycle.swift",
           "line": 328,
-          "end_line": 384
+          "end_line": 389
         },
         {
           "path": "Sources/main.swift",
           "line": 400,
-          "end_line": 408
+          "end_line": 414
         },
         {
           "path": "Sources/main.swift",
-          "line": 793,
-          "end_line": 805
+          "line": 807,
+          "end_line": 819
         }
       ]
     },
@@ -278,8 +283,8 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 602,
-          "end_line": 606
+          "line": 603,
+          "end_line": 618
         },
         {
           "path": "Sources/UpdateMenu.swift",
@@ -378,7 +383,7 @@
       "id": "route",
       "from": "global",
       "to": "engine",
-      "label": "段數或放開"
+      "label": "段數或深按"
     },
     {
       "id": "cue",
@@ -432,11 +437,11 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "背景按壓與真實段數",
+      "title": "背景快門如何辨別深按",
       "items": [
-        "「背景執行」勾選後即監聽外部事件，不受取景框是否顯示影響。取消勾選即移除監聽。",
-        "支援壓力的點擊會先合焦。尚未收到壓力事件時顯示 STAGE —。只有收到有效第二段才會觸發快門。",
-        "實測限制：測試視窗收到第二段，背景監聽卻只收到按下和放開。此時只有對焦音。"
+        "勾選「背景執行」後，全螢幕都能接收按壓。取消勾選會移除監聽，停止讀取觸控板。",
+        "支援壓力的按下事件先觸發對焦。原生第二段或經校準的單指深按都能觸發快門，同一次按壓共用計數。",
+        "本機驗收版使用非公開的 MultitouchSupport。介面無法使用時僅接收 AppKit 事件，可能只有對焦聲。"
       ]
     },
     {
