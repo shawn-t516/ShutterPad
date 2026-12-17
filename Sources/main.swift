@@ -137,7 +137,7 @@ final class ShutterView: NSView {
     var onBeforeForegroundPress: (() -> Void)?
 
     private let engine: ShutterEngine
-    private var isForegroundPressActive = false
+    private(set) var isForegroundPressActive = false
     private var leftViewfinder = false
     private var flashActive = false
     private var flashResetWorkItem: DispatchWorkItem?
@@ -419,7 +419,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private var hideMenuItem: NSMenuItem!
     private var backgroundMenuItem: NSMenuItem!
     private let focusBoxItem = NSMenuItem(title: "顯示對焦綠框", action: #selector(toggleFocusBox(_:)), keyEquivalent: "")
-    private let scopeStatus = NSMenuItem()
     private let pressureStatus = NSMenuItem()
     private let pixelItem = NSMenuItem(title: "跨 App 像素對焦", action: #selector(togglePixels(_:)), keyEquivalent: "")
 
@@ -473,8 +472,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private func setupBackgroundShutter() {
         background = BackgroundShutterRouter(
             engine: engine,
-            isViewfinderVisible: { [weak self] in
-                self?.isViewfinderVisible ?? false
+            isLocalPressActive: { [weak self] in
+                self?.pad.isForegroundPressActive ?? false
             },
             isPrimaryButtonPressed: {
                 (NSEvent.pressedMouseButtons & 1) != 0
@@ -608,14 +607,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
         menu.addItem(NSMenuItem.separator())
 
-        let bgItem = NSMenuItem(title: "背景快門（其他 App）", action: #selector(toggleBackgroundShutter(_:)), keyEquivalent: "")
+        let bgItem = NSMenuItem(title: "背景執行", action: #selector(toggleBackgroundShutter(_:)), keyEquivalent: "")
         bgItem.target = self
         bgItem.state = .off
         bgItem.isEnabled = true
+        bgItem.toolTip = "開啟後，整個螢幕都能使用快門。"
         menu.addItem(bgItem)
         backgroundMenuItem = bgItem
-        scopeStatus.isEnabled = false
-        menu.addItem(scopeStatus)
         pressureStatus.isEnabled = false
         menu.addItem(pressureStatus)
         pixelItem.target = self
@@ -786,10 +784,6 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         backgroundMenuItem.state = (background?.isEnabled ?? false) ? .on : .off
         focusBoxItem.state = pad.focusOverlay.isEnabled ? .on : .off
         let enabled = backgroundMenuItem.state == .on
-        scopeStatus.title = BackgroundShutterRouter.scopeStatusTitle(
-            viewfinderVisible: isViewfinderVisible,
-            backgroundEnabled: enabled
-        )
         pressureStatus.isHidden = !enabled
         pressureStatus.title = BackgroundPressDiagnostic.statusTitle(for: background?.lastPress)
         if #available(macOS 14, *) {
@@ -812,11 +806,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        let visible = window.isVisible && !NSApp.isHidden
-        if visible {
-            background?.stopActivePress(reason: .deactivation)
-        }
-        syncAudioState(viewfinderVisible: visible)
+        syncAudioState(viewfinderVisible: window.isVisible && !NSApp.isHidden)
         pad.needsDisplay = true
     }
 
@@ -847,11 +837,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     func applicationDidUnhide(_ notification: Notification) {
-        let visible = window.isVisible && !window.isMiniaturized
-        if visible {
-            background?.stopActivePress(reason: .deactivation)
-        }
-        syncAudioState(viewfinderVisible: visible)
+        syncAudioState(viewfinderVisible: window.isVisible && !window.isMiniaturized)
         pad.needsDisplay = true
     }
 
