@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "43a61c01bc232c075830007137c81004ce680730",
+      "revision": "1c3ab826b557ba4ebacbb3e380a17fa89b440b74",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -297,7 +297,7 @@
       "id": "updater",
       "type": "backend",
       "label": "Sparkle",
-      "sublabel": "0.2.5 開發版內建",
+      "sublabel": "0.2.5 起內建",
       "sources": [
         {
           "path": "Sources/UpdateMenu.swift",
@@ -320,7 +320,7 @@
       "id": "feed",
       "type": "external",
       "label": "GitHub 更新清單",
-      "sublabel": "已簽署 · 0.2.4（7）",
+      "sublabel": "已簽署 · 0.2.5（12）",
       "sources": [
         {
           "path": "Info.plist",
@@ -330,7 +330,7 @@
         {
           "path": "appcast.xml",
           "line": 4,
-          "end_line": 19
+          "end_line": 20
         }
       ]
     }
@@ -441,7 +441,7 @@
       "items": [
         "勾選「背景執行」後，全螢幕都能接收按壓。取消勾選會移除監聽，停止讀取觸控板。",
         "支援壓力的按下事件先觸發對焦。原生第二段或經校準的單指深按都能觸發快門，同一次按壓共用計數。",
-        "本機驗收版使用非公開的 MultitouchSupport。介面無法使用時僅接收 AppKit 事件，可能只有對焦聲。"
+        "MacBook Air M3 13 吋已實測。非公開介面 MultitouchSupport 無法使用時，僅接收 AppKit 事件，可能只有對焦聲。"
       ]
     },
     {
