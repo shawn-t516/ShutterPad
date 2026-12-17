@@ -347,6 +347,8 @@ struct BackgroundPressDiagnostic: Equatable {
         }
     }
 
+    var usesTrackpadDepth: Bool { shutterCount > 0 && peakStage != 2 }
+
     var focusedCaption: String? {
         if peakStage == 0 {
             return "已對焦・尚未收到壓力段數"
@@ -369,6 +371,9 @@ struct BackgroundPressDiagnostic: Equatable {
         let shotLabel = diagnostic.shutterCount > 0 ? "快門 \(diagnostic.shutterCount) 次" : "無快門"
         let singleStageSuffix = (diagnostic.pressureBehavior == .singleStageOnly) ? "（僅單段）" : ""
 
+        if diagnostic.usesTrackpadDepth {
+            return "上次背景按壓　觸控板深按 · \(focusLabel) · \(shotLabel)"
+        }
         switch diagnostic.peakStage {
         case 2:
             let stageLabel = diagnostic.shutterCount > 0 ? "第二段" : "第二段（僅結束事件）"
@@ -387,6 +392,7 @@ enum BackgroundEvent: Equatable {
     case pressure(stage: Int, endedOrCancelled: Bool, behavior: BackgroundPressureBehavior = .unknown)
     case leftMouseDown(supportsPressure: Bool)
     case leftMouseUp
+    case trackpadDepth(deep: Bool)
 }
 
 final class BackgroundShutterRouter {
@@ -502,6 +508,7 @@ final class BackgroundShutterRouter {
                 lastPress = BackgroundPressDiagnostic()
             }
             lastPress?.observe(stage: stage, behavior: behavior)
+            if stage == 1 && lastPress?.usesTrackpadDepth == true { return }
             engine.receive(stage: stage)
 
         case let .leftMouseDown(supportsPressure):
@@ -524,6 +531,12 @@ final class BackgroundShutterRouter {
             let wasActive = isPressActive
             stopActivePress(reason: .release)
             allowTrailingPressureEnd = wasActive
+
+        case let .trackpadDepth(deep):
+            guard case .active(sawMouseDown: true) = pressState,
+                  isPrimaryButtonPressed(),
+                  lastPress?.peakStage != 2 else { return }
+            engine.receive(stage: deep ? 2 : 1)
         }
     }
 

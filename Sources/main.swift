@@ -399,9 +399,14 @@ final class ShutterView: NSView {
         let counterWidth = textSize(counterText, size: 13).width
         drawText(counterText, at: NSPoint(x: bounds.width - 18 - counterWidth, y: hudY), size: 13, color: white)
 
-        let stageText = (!isForegroundPressActive && cycle.focused && !cycle.fired && activeExternalPress?()?.peakStage == 0)
-            ? "STAGE  —"
-            : "STAGE  \(engine.stage)"
+        let stageText: String
+        if !isForegroundPressActive, let press = activeExternalPress?(), press.usesTrackpadDepth {
+            stageText = "FORCE"
+        } else if !isForegroundPressActive, cycle.focused, activeExternalPress?()?.peakStage == 0 {
+            stageText = "STAGE  —"
+        } else {
+            stageText = "STAGE  \(engine.stage)"
+        }
         labelCentered(stageText, x, hudY, 12, muted)
         labelCentered(statusCaption, x, 43, 17, tint)
         labelCentered(footerHint, x, 15, 12, muted)
@@ -487,11 +492,13 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             },
             installMonitor: { [weak self] emit in
                 let mask: NSEvent.EventTypeMask = [.pressure, .leftMouseDown, .leftMouseUp]
+                var trackpad = TrackpadForce()
                 guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
                     switch event.type {
                     case .pressure:
                         let previous = self?.background?.activePressDiagnostic
                         let ended = !event.phase.intersection([.ended, .cancelled]).isEmpty
+                        if ended || event.stage <= 0 || event.stage == 2 { trackpad?.disarm() }
                         emit(.pressure(
                             stage: event.stage,
                             endedOrCancelled: ended,
@@ -503,8 +510,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                             self.pad.needsDisplay = true
                         }
                     case .leftMouseDown:
-                        emit(.leftMouseDown(supportsPressure: event.associatedEventsMask.contains(.pressure)))
+                        let supported = event.associatedEventsMask.contains(.pressure)
+                        trackpad?.disarm()
+                        if supported {
+                            trackpad?.arm { emit(.trackpadDepth(deep: $0)) }
+                        }
+                        emit(.leftMouseDown(supportsPressure: supported))
                     case .leftMouseUp:
+                        trackpad?.disarm()
                         emit(.leftMouseUp)
                     default:
                         break
@@ -513,6 +526,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                     return nil
                 }
                 return {
+                    trackpad = nil
                     NSEvent.removeMonitor(monitor)
                 }
             }
@@ -627,7 +641,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         bgItem.target = self
         bgItem.state = .off
         bgItem.isEnabled = true
-        bgItem.toolTip = "開啟後，整個螢幕都能使用快門。"
+        bgItem.toolTip = "在整個螢幕偵測按壓。內建觸控板可用單指加壓觸發快門。"
         menu.addItem(bgItem)
         backgroundMenuItem = bgItem
         pressureStatus.isEnabled = false

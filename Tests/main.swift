@@ -908,6 +908,110 @@ test("External focusedCaption distinguishes click-only, single-stage, and real t
     expect(h.router.activePressDiagnostic == nil, "Release after single-stage clears active diagnostic")
 }
 
+test("Calibrated single-finger pressure separates light clicks, deep presses and easing") {
+    var depth = TrackpadDepth()
+    for value: Float in [0, 95, 97, 108, 241, 253, .nan, .infinity] {
+        expect(depth.update(pressure: value) == nil, "Light or invalid input must not fire")
+    }
+    expect(depth.update(pressure: 257) == true, "Calibrated deep press")
+    for value: Float in [1023, 1939, 260, 241, 151] {
+        expect(depth.update(pressure: value) == nil, "Held depth does not chatter")
+    }
+    expect(depth.update(pressure: 144) == false, "Ease pressure before releasing")
+    expect(depth.update(pressure: 0) == nil, "No release trigger")
+}
+
+test("Background trackpadDepth routes guarded deep press, burst easing, native takeover/dedup, and honest diagnostics") {
+    let h = BackgroundHarness(mode: .single, localPressActive: false)
+    let staleCallback = h.monitor.callbacks[0]
+
+    // Idle, plain click, button-up, disabled, stale callback, and local-press never trigger from trackpadDepth.
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.leftMouseDown(supportsPressure: false))
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.leftMouseUp)
+    expect(h.events.isEmpty && !h.router.isPressActive, "Idle and plain click ignore trackpadDepth")
+
+    h.primaryButtonPressed = false
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    expect(h.events.map(\.cue) == [.focus] && h.engine.totalShotCount == 0, "Released primary button blocks trackpadDepth")
+    h.emit(.leftMouseUp)
+    h.primaryButtonPressed = true
+
+    h.events.removeAll()
+    h.localPressActive = true
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    expect(h.events.isEmpty, "Active local press blocks trackpadDepth")
+    h.localPressActive = false
+
+    h.router.setEnabled(false)
+    staleCallback(.leftMouseDown(supportsPressure: true))
+    staleCallback(.trackpadDepth(deep: true))
+    expect(h.events.isEmpty, "Disabled router and stale callback ignore trackpadDepth")
+    h.router.setEnabled(true)
+
+    // Single-shot cycle: fires once, keeps peakStage 0, reports 觸控板深按, resets cleanly across cycles.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.trackpadDepth(deep: false))
+    h.emit(.trackpadDepth(deep: true))
+    expect(h.events.map(\.cue) == [.focus, .shutter] && h.engine.totalShotCount == 1,
+           "trackpadDepth fires once per press without refiring before release")
+    expect(h.router.lastPress?.peakStage == 0 && h.router.lastPress?.shutterCount == 1,
+           "trackpadDepth preserves peakStage 0 and never impersonates NSEvent.stage 2")
+    expect(BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　觸控板深按 · 對焦 · 快門 1 次",
+           "Diagnostic reports 觸控板深按 with exact shot count")
+    h.emit(.leftMouseUp)
+
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.leftMouseUp)
+    expect(h.engine.totalShotCount == 2, "Fresh press after release triggers next cycle")
+
+    // Burst mode: trackpadDepth(false) eases back to stage 1 and cancels repeating immediately.
+    h.engine.setMode(.continuous)
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    h.scheduler.fireActive()
+    let burstHandle = h.scheduler.handles.last!
+    expect(h.engine.isRepeating && h.engine.totalShotCount == 4, "Burst active via trackpadDepth")
+    h.emit(.trackpadDepth(deep: false))
+    expect(burstHandle.isCancelled && !h.engine.isRepeating && h.engine.stage == 1,
+           "Easing trackpadDepth(false) stops burst immediately")
+    burstHandle.fireEvenIfCancelled()
+    h.emit(.trackpadDepth(deep: true))
+    expect(h.engine.totalShotCount == 4 && !h.engine.isRepeating, "Cannot refire after easing until full release")
+    expect(BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　觸控板深按 · 對焦 · 快門 2 次",
+           "Burst diagnostic reports 觸控板深按 with burst shot count")
+    h.emit(.leftMouseUp)
+
+    // Single-stage apps still allow a measured deep press.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
+    h.emit(.trackpadDepth(deep: true))
+    h.emit(.pressure(stage: 1, endedOrCancelled: false, behavior: .singleStageOnly))
+    expect(h.engine.totalShotCount == 5 && h.router.lastPress?.peakStage == 1 && h.engine.isRepeating,
+           "A single-stage app cannot mask physical depth or stop a held burst")
+    expect(h.router.lastPress?.usesTrackpadDepth == true, "Distinguish from native stage two")
+    h.emit(.leftMouseUp)
+
+    // Native stage 2 arriving after trackpadDepth(true) takes over without duplicating shutter or letting depth stop burst.
+    h.emit(.leftMouseDown(supportsPressure: true))
+    h.emit(.trackpadDepth(deep: true))
+    expect(h.engine.totalShotCount == 6 && h.engine.isRepeating, "Initial shot fired by trackpadDepth")
+    h.emit(.pressure(stage: 2, endedOrCancelled: false, behavior: .twoStage))
+    expect(h.engine.totalShotCount == 6 && h.router.lastPress?.peakStage == 2,
+           "Late native stage 2 takes over without duplicating shot")
+    expect(BackgroundPressDiagnostic.statusTitle(for: h.router.lastPress) == "上次背景按壓　第二段 · 對焦 · 快門 1 次",
+           "Native takeover updates diagnostic to 第二段 without double count")
+    h.emit(.trackpadDepth(deep: false))
+    expect(h.engine.isRepeating, "Once native pressure takes over, trackpadDepth(false) is ignored")
+    h.emit(.leftMouseUp)
+}
+
 // MARK: - FocusGrid tests
 
 private func isSingleConnectedCluster(_ cells: [Int]) -> Bool {
