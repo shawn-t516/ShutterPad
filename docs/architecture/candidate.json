@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "dc229fadada02383314399e6ec78d591cf2fed76",
+      "revision": "1dcaf9fd22104d0bc0b07aaf4aa0263ac10c2c38",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -24,13 +24,13 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 159,
-          "end_line": 161
+          "line": 160,
+          "end_line": 162
         },
         {
           "path": "Sources/main.swift",
-          "line": 223,
-          "end_line": 248
+          "line": 224,
+          "end_line": 249
         }
       ]
     },
@@ -42,18 +42,18 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 159,
-          "end_line": 183
+          "line": 160,
+          "end_line": 184
         },
         {
           "path": "Sources/main.swift",
-          "line": 191,
-          "end_line": 209
+          "line": 192,
+          "end_line": 210
         },
         {
           "path": "Sources/main.swift",
-          "line": 223,
-          "end_line": 253
+          "line": 224,
+          "end_line": 254
         }
       ]
     },
@@ -65,18 +65,18 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 472,
-          "end_line": 510
+          "line": 479,
+          "end_line": 526
         },
         {
           "path": "Sources/main.swift",
-          "line": 610,
-          "end_line": 618
+          "line": 626,
+          "end_line": 634
         },
         {
           "path": "Sources/PressCycle.swift",
-          "line": 470,
-          "end_line": 521
+          "line": 484,
+          "end_line": 528
         }
       ]
     },
@@ -124,13 +124,13 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 161,
-          "end_line": 181
+          "line": 162,
+          "end_line": 182
         },
         {
           "path": "Sources/main.swift",
-          "line": 645,
-          "end_line": 652
+          "line": 661,
+          "end_line": 668
         }
       ]
     },
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 720,
-          "end_line": 752
+          "line": 745,
+          "end_line": 768
         },
         {
           "path": "Sources/FocusOverlay.swift",
@@ -256,17 +256,17 @@
         {
           "path": "Sources/PressCycle.swift",
           "line": 328,
-          "end_line": 374
-        },
-        {
-          "path": "Sources/PressCycle.swift",
-          "line": 516,
-          "end_line": 531
+          "end_line": 384
         },
         {
           "path": "Sources/main.swift",
-          "line": 776,
-          "end_line": 794
+          "line": 400,
+          "end_line": 408
+        },
+        {
+          "path": "Sources/main.swift",
+          "line": 793,
+          "end_line": 805
         }
       ]
     },
@@ -278,8 +278,8 @@
       "sources": [
         {
           "path": "Sources/main.swift",
-          "line": 586,
-          "end_line": 590
+          "line": 602,
+          "end_line": 606
         },
         {
           "path": "Sources/UpdateMenu.swift",
@@ -432,11 +432,11 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "背景執行只有一個開關",
+      "title": "背景按壓與真實段數",
       "items": [
-        "勾選後，取景框顯示或隱藏都能接收其他 App 的事件。取消勾選即移除監聽，取景框仍可用。",
-        "同一次框內按壓由 ShutterView 處理。跨 App 操作需收到第二段壓力才有快門，點擊或放開不會補拍。",
-        "選單顯示上次背景按壓的最高段數與快門次數，實際音效和觸感仍需實機確認。"
+        "「背景執行」勾選後即監聽外部事件，不受取景框是否顯示影響。取消勾選即移除監聽。",
+        "支援壓力的點擊會先合焦。尚未收到壓力事件時顯示 STAGE —。只有收到有效第二段才會觸發快門。",
+        "實測限制：測試視窗收到第二段，背景監聽卻只收到按下和放開。此時只有對焦音。"
       ]
     },
     {
