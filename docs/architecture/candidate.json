@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "0285a4af522cf73b1223851d1448729388955de5",
+      "revision": "dc229fadada02383314399e6ec78d591cf2fed76",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -292,7 +292,7 @@
       "id": "updater",
       "type": "backend",
       "label": "Sparkle",
-      "sublabel": "手動檢查與自動更新",
+      "sublabel": "0.2.5 開發版內建",
       "sources": [
         {
           "path": "Sources/UpdateMenu.swift",
@@ -315,12 +315,17 @@
       "id": "feed",
       "type": "external",
       "label": "GitHub 更新清單",
-      "sublabel": "規劃中 · 待發布",
+      "sublabel": "已簽署 · 0.2.4（7）",
       "sources": [
         {
           "path": "Info.plist",
           "line": 17,
           "end_line": 26
+        },
+        {
+          "path": "appcast.xml",
+          "line": 4,
+          "end_line": 19
         }
       ]
     }
