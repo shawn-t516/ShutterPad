@@ -60,7 +60,7 @@ For up to eight green focus squares in other apps, enable **跨 App 像素對焦
 
 **背景執行** is a single switch for the entire display under your pointer, even with the viewfinder open. Turn it off to use the viewfinder alone.
 
-**關於 ShutterPad** shows the version and build. **檢查更新…** checks for a new version. **自動偵測更新** checks daily, and **自動更新** also downloads and installs signed updates on quit. Both options start off. Update checks contact GitHub. The public update feed is pending.
+**關於 ShutterPad** shows the version and build. **檢查更新…** checks for a new version. **自動偵測更新** checks daily, and **自動更新** also downloads and installs signed updates on quit. Both options start off. Update checks use the [signed update feed](https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/appcast.xml) on GitHub. The 0.2.4 beta does not include the updater.
 
 </details>
 
