@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="462" height="148" viewBox="0 0 462 148">
+  <title>合焦提示音 · 180 ms</title>
+  <desc>內建音檔的相對振幅</desc>
+  <rect x=".5" y=".5" width="461" height="147" rx="18" fill="#101619" stroke="#293437"/>
+  <g fill="#78efb1"><circle cx="42" cy="39" r="18"/><path fill="#0d1a1a" d="M38 31.5l12 7.5-12 7.5z"/></g>
+  <text x="76" y="47" font-family="Helvetica Neue,Arial,sans-serif" font-weight="600" font-size="24" fill="#f3f5f4">合焦提示音</text>
+  <text x="434" y="45" font-family="Menlo,monospace" font-size="18" text-anchor="end" fill="#b5c5c6">180 ms</text>
+  <path fill="none" d="M28 82v36M33 72v56M38 70v60M43 71v58M48 72v56M53 73v54M58 75v50M63 76v48M68 76v48M73 78v44M78 79v42M83 80v40M88 81v38M93 81v38M98 83v34M103 83v34M108 84v32M113 85v30M118 86v28M123 89v22M128 93v14M133 97v6M138 99v2M143 100v0M148 100v0M153 100v0M158 100v0M163 100v0M168 100v0M173 100v0M178 100v0M183 100v0M188 89v22M193 74v52M198 70v60M203 71v58M208 71v58M213 73v54M218 74v52M223 75v50M228 76v48M233 77v46M238 79v42M243 80v40M248 81v38M253 81v38M258 82v36M263 83v34M268 84v32M273 85v30M278 86v28M283 88v24M288 92v16M293 96v8M298 99v2M303 100v0M308 100v0M313 100v0M318 100v0M323 100v0M328 100v0M333 100v0M338 100v0M343 100v0M348 100v0M353 100v0M358 100v0M363 100v0M368 100v0M373 100v0M378 100v0M383 100v0M388 100v0M393 100v0M398 100v0M403 100v0M408 100v0M413 100v0M418 100v0M423 100v0M428 100v0M433 100v0" stroke="#78efb1" stroke-width="3" stroke-linecap="round"/>
+</svg>

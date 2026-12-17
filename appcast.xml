@@ -5,15 +5,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>ShutterPad</title>
         <sparkle:bundleIdentifier>io.github.shawn-t516.ShutterPad</sparkle:bundleIdentifier>
         <item>
-            <title>0.2.4</title>
-            <pubDate>Thu, 17 Dec 2026 07:45:57 +0800</pubDate>
-            <sparkle:version>7</sparkle:version>
-            <sparkle:shortVersionString>0.2.4</sparkle:shortVersionString>
+            <title>0.2.5</title>
+            <pubDate>Thu, 17 Dec 2026 23:27:28 +0800</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.5</sparkle:fullReleaseNotesLink>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>0.2.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure sparkle:edSignature="+GDOH9koJeez0kZ2x0wC0FBtGt9XmX9ffCca+qrJMe2Qdtn7I6L8j7zk9yOu141skGv082p8bHbDjFzBPViBAQ==" url="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.4/ShutterPad.zip" length="207187" type="application/octet-stream"></enclosure>
+            <enclosure url="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.5/ShutterPad.zip" length="1224931" type="application/octet-stream" sparkle:edSignature="/gTRLmLuMN2bsXSJe9+4/FK7C76iVYRRG81m9hXWUgXMZdjCOdPcnnbaknMxt2fxmAcGJ25PFr7UEadGL/h9AQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: fvF27sTJtR91+HGbLBMSadmeo5rsTLcsi54rehQmP52kDDm19Y+6VJK5QbkUrYbbtSJeUsR/HHKDr/1qTlm7BQ==
-length: 1135
+edSignature: nF9gOiZDOODzJF8w2bntz0mMk0PA8nacJfha7nUED3w2G/Q8c7/v5Oh8xlu3J2uZUzflGmjQciXMA0jXMfmxDw==
+length: 1271
 -->

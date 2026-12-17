@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="254" viewBox="0 0 960 254">
+  <title>三連拍的力度變化</title>
+  <desc>按下合焦，再加壓並保持力度連拍三張，放開重設。</desc>
+  <rect width="960" height="254" rx="22" fill="#161719"/>
+  <g font-family="Helvetica Neue,Arial,sans-serif" font-weight="600" font-size="24" fill="#f2f4f7">
+    <text x="42" y="51">01  合焦</text><text x="355" y="51">02  加壓並按住拍三張</text><text x="769" y="51">03  放開</text>
+    <path d="M42 202H915 M42 150H915 M42 98H915" stroke="#47494d" stroke-dasharray="5 6"/>
+    <path d="M42 202H84L151 150H281L351 98H675L795 202H915" fill="none" stroke="#9da4ac" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M151 150H281" stroke="#71f59c" stroke-width="5"/>
+    <path d="M351 98H675" stroke="#ff9148" stroke-width="5"/>
+    <circle cx="151" cy="150" r="10" fill="#71f59c"/>
+    <g fill="#ff9148"><circle cx="351" cy="98" r="10"/><circle cx="501" cy="98" r="10"/><circle cx="651" cy="98" r="10"/></g>
+    <g font-size="19" font-weight="400"><text x="151" y="183" fill="#71f59c">第一段</text><text x="351" y="133" fill="#ffab72">第二段</text><text x="795" y="234">重設</text></g>
+  </g>
+</svg>

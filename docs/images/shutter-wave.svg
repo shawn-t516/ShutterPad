@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="462" height="148" viewBox="0 0 462 148">
+  <title>Shutter click · 260 ms</title>
+  <desc>Relative RMS amplitude of the bundled audio sample</desc>
+  <rect x=".5" y=".5" width="461" height="147" rx="18" fill="#101619" stroke="#293437"/>
+  <g fill="#ffab68"><circle cx="42" cy="39" r="18"/><path fill="#0d1a1a" d="M38 31.5l12 7.5-12 7.5z"/></g>
+  <text x="76" y="47" font-family="Helvetica Neue,Arial,sans-serif" font-weight="600" font-size="24" fill="#f3f5f4">Shutter click</text>
+  <text x="434" y="45" font-family="Menlo,monospace" font-size="18" text-anchor="end" fill="#b5c5c6">260 ms</text>
+  <path fill="none" d="M28 88v24M33 81v38M38 82v36M43 83v34M48 89v22M53 89v22M58 94v12M63 92v16M68 94v12M73 94v12M78 96v8M83 96v8M88 91v18M93 94v12M98 93v14M103 74v52M108 82v36M113 70v60M118 85v30M123 84v32M128 83v34M133 94v12M138 89v22M143 91v18M148 95v10M153 96v8M158 94v12M163 94v12M168 98v4M173 98v4M178 98v4M183 98v4M188 98v4M193 99v2M198 99v2M203 99v2M208 99v2M213 99v2M218 99v2M223 99v2M228 100v0M233 100v0M238 100v0M243 100v0M248 100v0M253 100v0M258 100v0M263 100v0M268 100v0M273 100v0M278 100v0M283 100v0M288 100v0M293 100v0M298 100v0M303 100v0M308 100v0M313 100v0M318 100v0M323 100v0M328 100v0M333 100v0M338 100v0M343 100v0M348 100v0M353 100v0M358 100v0M363 100v0M368 100v0M373 100v0M378 100v0M383 100v0M388 100v0M393 100v0M398 100v0M403 100v0M408 100v0M413 100v0M418 100v0M423 100v0M428 100v0M433 100v0" stroke="#ffab68" stroke-width="3" stroke-linecap="round"/>
+</svg>
