@@ -13,9 +13,9 @@
 
 我很喜歡 **Sony α7 IV** 合焦時那一聲短促的「嗶」，還有緊接著按下快門的「喀嚓」聲。想在 Mac 上用一根手指重現這個節奏，於是做了 ShutterPad。
 
-這一版把兩種合成音效搭配觸控板的震動。點下面的波形，就能分別試聽。
+0.2.6 試聽版採用 Sony α7 IV 實機錄下的雙嗶合焦音與機械快門聲，搭配觸控板震動。點下方波形就能試聽。公開下載的 0.2.5 仍使用合成音效。
 
-<p align="center"><a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/focus.wav"><img src="docs/images/focus-wave-zh.svg" width="49%" alt="試聽合焦提示音，180 毫秒"></a> <a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/shutter.wav"><img src="docs/images/shutter-wave-zh.svg" width="49%" alt="試聽快門聲，260 毫秒"></a></p>
+<p align="center"><a href="Sounds/focus.wav?raw=true"><img src="docs/images/focus-wave-zh.svg" width="49%" alt="試聽合焦提示音，120 毫秒"></a> <a href="Sounds/shutter.wav?raw=true"><img src="docs/images/shutter-wave-zh.svg" width="49%" alt="試聽快門聲，156 毫秒"></a></p>
 
 ShutterPad 模擬相機快門的手感，不會開啟相機或拍照。你可以分別調整音量、觸覺回饋和對焦綠框。
 

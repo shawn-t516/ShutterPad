@@ -13,9 +13,9 @@ Turn your Mac trackpad into a two-stage shutter. Press to focus, then press deep
 
 I love the little beep when the **Sony α7 IV** locks focus, and the snap of the shutter a moment later. I built ShutterPad to put that sequence under one fingertip on my Mac.
 
-This edition pairs two synthesized sounds with trackpad haptics. Click either waveform to hear the sample.
+The 0.2.6 preview pairs trackpad haptics with a real Sony α7 IV’s focus beep and mechanical shutter. Click a waveform to hear the recording. The 0.2.5 download still uses synthesized sounds.
 
-<p align="center"><a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/focus.wav"><img src="docs/images/focus-wave.svg" width="49%" alt="Listen to the focus beep, 180 milliseconds"></a> <a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/shutter.wav"><img src="docs/images/shutter-wave.svg" width="49%" alt="Listen to the shutter click, 260 milliseconds"></a></p>
+<p align="center"><a href="Sounds/focus.wav?raw=true"><img src="docs/images/focus-wave.svg" width="49%" alt="Listen to the focus beep, 120 milliseconds"></a> <a href="Sounds/shutter.wav?raw=true"><img src="docs/images/shutter-wave.svg" width="49%" alt="Listen to the shutter click, 156 milliseconds"></a></p>
 
 ShutterPad simulates the shutter without opening your camera or taking a photo. You can adjust the volume, haptics and green focus squares independently.
 
