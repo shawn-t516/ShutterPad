@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "1c3ab826b557ba4ebacbb3e380a17fa89b440b74",
+      "revision": "14468191899cc2483448deef7edc2647a9876a5b",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -161,12 +161,17 @@
       "id": "wav",
       "type": "database",
       "label": "內建音效",
-      "sublabel": "對焦與快門 WAV",
+      "sublabel": "α7 IV 實錄 · 120 / 156 ms",
       "sources": [
         {
           "path": "Sources/main.swift",
           "line": 19,
           "end_line": 36
+        },
+        {
+          "path": "build.command",
+          "line": 15,
+          "end_line": 17
         }
       ]
     },
