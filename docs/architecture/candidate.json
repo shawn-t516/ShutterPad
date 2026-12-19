@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/shawn-t516/ShutterPad.git",
-      "revision": "14468191899cc2483448deef7edc2647a9876a5b",
+      "revision": "021a508409d913e3fe35db0cc74f27dbcc598042",
       "link_mode": "local-only"
     },
     "locale": "zh-TW"
@@ -325,7 +325,7 @@
       "id": "feed",
       "type": "external",
       "label": "GitHub 更新清單",
-      "sublabel": "已簽署 · 0.2.5（12）",
+      "sublabel": "已簽署 · 0.2.6（13）",
       "sources": [
         {
           "path": "Info.plist",
