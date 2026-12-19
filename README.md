@@ -3,19 +3,19 @@
 <p align="center"><strong>Sony A74 Sound Edition</strong><br>
 Turn your Mac trackpad into a two-stage shutter. Press to focus, then press deeper to shoot.</p>
 
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.5/ShutterPad.zip"><strong>↓ Download for Mac</strong></a> &nbsp; · &nbsp; <a href="#homebrew">Homebrew</a> &nbsp; · &nbsp; <a href="README.zh-TW.md">Traditional Chinese</a></p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.6/ShutterPad.zip"><strong>↓ Download for Mac</strong></a> &nbsp; · &nbsp; <a href="#homebrew">Homebrew</a> &nbsp; · &nbsp; <a href="README.zh-TW.md">Traditional Chinese</a></p>
 
 <p align="center"><img src="docs/images/a74-edition.webp" width="1040" alt="A green focus point on a Mac trackpad connects to a mirrorless camera through a sound wave."></p>
 
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.5">0.2.5 · Build 12</a> &nbsp;·&nbsp; macOS 13+ &nbsp;·&nbsp; Force Touch &nbsp;·&nbsp; Apple notarized</p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.6">0.2.6 · Build 13</a> &nbsp;·&nbsp; macOS 13+ &nbsp;·&nbsp; Force Touch &nbsp;·&nbsp; Apple notarized</p>
 
 ## Two sounds that started it all
 
 I love the little beep when the **Sony α7 IV** locks focus, and the snap of the shutter a moment later. I built ShutterPad to put that sequence under one fingertip on my Mac.
 
-The 0.2.6 preview pairs trackpad haptics with a real Sony α7 IV’s focus beep and mechanical shutter. Click a waveform to hear the recording. The 0.2.5 download still uses synthesized sounds.
+Both sounds in 0.2.6 come from a real Sony α7 IV. A half-press plays the 120 ms double beep. Press deeper to hear the full 156 ms mechanical shutter cycle and feel it through the trackpad. Click either waveform to listen.
 
-<p align="center"><a href="Sounds/focus.wav?raw=true"><img src="docs/images/focus-wave.svg" width="49%" alt="Listen to the focus beep, 120 milliseconds"></a> <a href="Sounds/shutter.wav?raw=true"><img src="docs/images/shutter-wave.svg" width="49%" alt="Listen to the shutter click, 156 milliseconds"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/focus.wav"><img src="docs/images/focus-wave.svg" width="49%" alt="Listen to the focus beep, 120 milliseconds"></a> <a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/shutter.wav"><img src="docs/images/shutter-wave.svg" width="49%" alt="Listen to the shutter click, 156 milliseconds"></a></p>
 
 ShutterPad simulates the shutter without opening your camera or taking a photo. You can adjust the volume, haptics and green focus squares independently.
 
@@ -41,7 +41,7 @@ Turn on **Background** in the menu bar. You can now press over another app, even
 
 ## Install
 
-[Download ShutterPad 0.2.5](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.5/ShutterPad.zip), unzip it and drag **ShutterPad.app** to **Applications**. In **System Settings → Trackpad**, turn on **Force Click and haptic feedback**. The app interface is in Traditional Chinese. The control names here are English translations.
+[Download ShutterPad 0.2.6](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.6/ShutterPad.zip), unzip it and drag **ShutterPad.app** to **Applications**. In **System Settings → Trackpad**, turn on **Force Click and haptic feedback**. The app interface is in Traditional Chinese. The control names here are English translations.
 
 ### Homebrew
 
@@ -51,13 +51,13 @@ brew install --cask shutterpad
 open -a ShutterPad
 ```
 
-Already installed with Homebrew? Run `brew update && brew upgrade --cask shutterpad`. If you downloaded 0.2.4 or earlier, install 0.2.5 once to get the built-in updater.
+In 0.2.5, choose **Check for Updates** from the menu bar. If you downloaded 0.2.4 or earlier, install 0.2.6 once to get the built-in updater. For Homebrew installations, run `brew update && brew upgrade --cask shutterpad`.
 
 ### Tested on a real Mac
 
-| Hardware | System | Confirmed in 0.2.5 (12) |
+| Hardware | System | Verified on this Mac |
 | --- | --- | --- |
-| [MacBook Air, 13-inch, M3, 2024](https://support.apple.com/en-us/102869) · Mac15,12 · built-in Force Touch trackpad | macOS 27.3 (26C62) | Both the focus beep and shutter click in another app. |
+| [MacBook Air, 13-inch, M3, 2024](https://support.apple.com/en-us/102869) · Mac15,12 · built-in Force Touch trackpad | macOS 27.3 (26C62) | **0.2.6 (13)** Both new recordings played from the sound preview controls.<br>**0.2.5 (12)** Both sounds fired while another app was active. |
 
 The universal app targets Apple silicon and Intel Macs running macOS 13 or later. Background pressure sensing has been calibrated on the Mac above. Other MacBooks and external Magic Trackpads have yet to be tested.
 

@@ -3,19 +3,19 @@
 <p align="center"><strong>Sony A74 聲音版</strong><br>
 把 Mac 觸控板變成兩段式快門。輕按合焦，再加壓就能聽見快門聲。</p>
 
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.5/ShutterPad.zip"><strong>↓ 下載 Mac 版</strong></a> &nbsp; · &nbsp; <a href="#homebrew">Homebrew</a> &nbsp; · &nbsp; <a href="README.md">English</a></p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.6/ShutterPad.zip"><strong>↓ 下載 Mac 版</strong></a> &nbsp; · &nbsp; <a href="#homebrew">Homebrew</a> &nbsp; · &nbsp; <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/images/a74-edition.webp" width="1040" alt="一道聲波從 Mac 觸控板的綠色對焦點延伸到相機鏡頭。"></p>
 
-<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.5">0.2.5 · 建置 12</a> &nbsp;·&nbsp; macOS 13 以上 &nbsp;·&nbsp; Force Touch &nbsp;·&nbsp; 已通過 Apple 公證</p>
+<p align="center"><a href="https://github.com/shawn-t516/ShutterPad/releases/tag/v0.2.6">0.2.6 · 建置 13</a> &nbsp;·&nbsp; macOS 13 以上 &nbsp;·&nbsp; Force Touch &nbsp;·&nbsp; 已通過 Apple 公證</p>
 
 ## 靈感來自兩個聲音
 
 我很喜歡 **Sony α7 IV** 合焦時那一聲短促的「嗶」，還有緊接著按下快門的「喀嚓」聲。想在 Mac 上用一根手指重現這個節奏，於是做了 ShutterPad。
 
-0.2.6 試聽版採用 Sony α7 IV 實機錄下的雙嗶合焦音與機械快門聲，搭配觸控板震動。點下方波形就能試聽。公開下載的 0.2.5 仍使用合成音效。
+0.2.6 的兩個聲音都錄自 Sony α7 IV 實機。半按時會聽到 120 毫秒的雙嗶合焦音，再深按就能聽到 156 毫秒的完整機械快門聲，指尖也會感受到觸控板震動。點下方波形就能試聽。
 
-<p align="center"><a href="Sounds/focus.wav?raw=true"><img src="docs/images/focus-wave-zh.svg" width="49%" alt="試聽合焦提示音，120 毫秒"></a> <a href="Sounds/shutter.wav?raw=true"><img src="docs/images/shutter-wave-zh.svg" width="49%" alt="試聽快門聲，156 毫秒"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/focus.wav"><img src="docs/images/focus-wave-zh.svg" width="49%" alt="試聽合焦提示音，120 毫秒"></a> <a href="https://raw.githubusercontent.com/shawn-t516/ShutterPad/main/Sounds/shutter.wav"><img src="docs/images/shutter-wave-zh.svg" width="49%" alt="試聽快門聲，156 毫秒"></a></p>
 
 ShutterPad 模擬相機快門的手感，不會開啟相機或拍照。你可以分別調整音量、觸覺回饋和對焦綠框。
 
@@ -41,7 +41,7 @@ ShutterPad 模擬相機快門的手感，不會開啟相機或拍照。你可以
 
 ## 安裝
 
-[下載 ShutterPad 0.2.5](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.5/ShutterPad.zip)，解壓縮後把 **ShutterPad.app** 拖到「應用程式」。請在「系統設定 → 觸控式軌跡板」開啟「用力長按和觸覺回饋」。App 介面為繁體中文。
+[下載 ShutterPad 0.2.6](https://github.com/shawn-t516/ShutterPad/releases/download/v0.2.6/ShutterPad.zip)，解壓縮後把 **ShutterPad.app** 拖到「應用程式」。請在「系統設定 → 觸控式軌跡板」開啟「用力長按和觸覺回饋」。App 介面為繁體中文。
 
 ### Homebrew
 
@@ -51,13 +51,13 @@ brew install --cask shutterpad
 open -a ShutterPad
 ```
 
-已透過 Homebrew 安裝的使用者可執行 `brew update && brew upgrade --cask shutterpad`。手動下載 0.2.4 或更早版本的使用者，請先安裝一次 0.2.5，即可使用內建更新功能。
+使用 0.2.5 時，從選單列點「**檢查更新…**」即可升級。若先前手動下載 0.2.4 或更早版本，請先安裝一次 0.2.6，即可使用內建更新功能。透過 Homebrew 安裝的使用者可執行 `brew update && brew upgrade --cask shutterpad`。
 
 ### 已實測機型
 
-| 硬體 | 系統 | 0.2.5（12）實測結果 |
+| 硬體 | 系統 | 實測結果 |
 | --- | --- | --- |
-| [MacBook Air，13 吋，M3，2024 年](https://support.apple.com/zh-tw/102869) · Mac15,12 · 內建 Force Touch 觸控板 | macOS 27.3（26C62） | 切到其他 App 後，已確認聽到對焦聲和快門聲。 |
+| [MacBook Air，13 吋，M3，2024 年](https://support.apple.com/zh-tw/102869) · Mac15,12 · 內建 Force Touch 觸控板 | macOS 27.3（26C62） | **0.2.6（13）** 兩個試聽按鈕都能播放新的實機錄音。<br>**0.2.5（12）** 切到其他 App 後，已確認聽到對焦聲和快門聲。 |
 
 Universal 版本可在 macOS 13 以上的 Apple 晶片與 Intel Mac 上執行。背景力度偵測已在上述機型校準，其他 MacBook 與外接 Magic Trackpad 尚待實測。
 
